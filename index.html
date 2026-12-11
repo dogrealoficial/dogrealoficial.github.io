@@ -296,7 +296,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <section class="sv" id="s-relatorios"><div class="pg" id="rpPg"></div></section>
 
   <!-- CONFIGURAR -->
-  <section class="sv" id="s-admin"><div class="pg">
+  <section class="sv" id="s-admin"><div class="pg" id="admLock" style="display:none"></div><div class="pg" id="admMain">
     <p class="hint">Aqui você muda preços, produtos e adicionais. Tudo fica salvo <b>neste aparelho</b>. Para o cardápio dos clientes mudar também, toque em <b>Copiar cardápio</b> lá embaixo e mande o texto para atualizar o link.</p>
     <h2>Loja</h2>
     <div class="box fg">
@@ -995,10 +995,10 @@ const AUTHERR={'auth/invalid-credential':'E-mail ou senha errados.','auth/wrong-
 function renderCl(){const b=$('#clBox');if(!b)return;
  if(CL.on){const n=pend();b.innerHTML=`<p style="margin-top:0">Este aparelho <b>(${esc(CL.nome)})</b> envia sozinho as vendas, o caixa, o estoque e tudo o que cada funcionário faz para o <b>Painel do dono</b>. Sem internet ele guarda e envia quando ela voltar.</p>
   <div class="tot"><span>Situação</span><b class="${clU&&!CL.err?'up':'down'}">${!clU?'Desconectado: entre de novo':CL.err==='permission-denied'?'O cofre recusou: confira as regras':n?n+' registro'+(n>1?'s':'')+' esperando internet':'Tudo enviado'}</b></div>
-  ${clU?'':`<label class="f">Senha da conta ${esc(CL.email)}</label><input id="clP" type="password" autocomplete="current-password"><button class="btn gold" id="clRe" style="width:100%;margin-top:10px">Entrar de novo</button>`}
+  ${clU?'':`<label class="f">Senha da conta ${esc(CL.email)}</label><input id="clP" type="password" autocomplete="off"><button class="btn gold" id="clRe" style="width:100%;margin-top:10px">Entrar de novo</button>`}
   <div class="row"><button class="btn alt" id="clSeed">Enviar tudo de novo</button><button class="btn ghost" id="clOff">Desligar o envio</button></div>`}
  else b.innerHTML=`<p style="margin-top:0">Conecte este aparelho ao cofre para você acompanhar <b>de qualquer lugar</b>, no celular, as vendas, o caixa e o passo a passo de cada funcionário. Faça isso <b>uma vez só</b> em cada aparelho da loja.</p>
-  <div class="fg"><div><label class="f">E-mail da loja</label><input id="clE" value="loja@dogreal.app" autocomplete="username"></div><div><label class="f">Senha da loja</label><input id="clP" type="password" autocomplete="current-password"></div><div><label class="f">Nome deste aparelho</label><input id="clN" value="${esc(CL.nome)}" placeholder="Ex.: iPad do balcão"></div></div>
+  <div class="fg"><div><label class="f">E-mail da loja</label><input id="clE" value="loja@dogreal.app" autocomplete="off"></div><div><label class="f">Senha da loja</label><input id="clP" type="password" autocomplete="off"></div><div><label class="f">Nome deste aparelho</label><input id="clN" value="${esc(CL.nome)}" placeholder="Ex.: iPad do balcão"></div></div>
   <button class="btn gold" id="clGo" style="width:100%;margin-top:14px;min-height:54px">Conectar ao painel</button>
   <p style="color:var(--mut);font-size:14px;margin-bottom:0">Para ver o painel, abra <b>${esc(location.origin+location.pathname)}#painel</b> no seu celular.</p>`}
 $('#clBox').addEventListener('click',async e=>{const id=e.target.id;
@@ -1093,8 +1093,62 @@ $('#pnPg').addEventListener('click',e=>{
 });
 setInterval(()=>{if(location.hash==='#painel'&&PN.u)pnRender()},60000);
 
+/* ======================= SENHA DO GERENTE ======================= */
+let gUnlock=0,gPass=false;
+const gOk=()=>Date.now()-gUnlock<5*60000;
+async function hashPin(pin,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dogreal:'+salt+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function pinPad(title,sub,len,cb,extra){let pin='',busy=false;
+ $('#mF').innerHTML=`<div class="top"><h2>${esc(title)}</h2>${X}</div>${sub?`<p style="text-align:center;margin:10px 0 0">${esc(sub)}</p>`:''}<div class="pins" id="pins"></div>
+ <div class="pinpad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-k="${k}">${k}</button>`).join('')}</div>${extra||''}`;
+ const draw=()=>{$('#pins').innerHTML=[...Array(len)].map((_,i)=>`<i class="${i<pin.length?'on':''}"></i>`).join('')};draw();open('ovF');
+ $('#mF').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||busy)return;const k=b.dataset.k;
+  if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<len)pin+=k;draw();
+  if(pin.length===len){busy=true;const p=pin;pin='';const keep=await cb(p);busy=false;if(keep!==true&&$('#pins'))setTimeout(draw,150)}}}
+function gerente(motivo,then,sess){
+ if(sess&&gOk()){gUnlock=Date.now();return then()}
+ const gp=ls.get('gp',null);if(!gp)return gCreate(then,sess);
+ const lk=ls.get('gLock',0);if(lk>Date.now())return toast(`Senha bloqueada por erros. Tente em ${Math.ceil((lk-Date.now())/60000)} min.`);
+ pinPad('Senha do gerente',motivo,6,async pin=>{
+  if(await hashPin(pin,gp.s)===gp.h){ls.set('gTry',0);if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');then();return true}
+  const n=ls.get('gTry',0)+1;ls.set('gTry',n);ev('gerErrado',`Senha de gerente errada ao tentar: ${motivo}`);
+  if(n>=5){ls.set('gTry',0);ls.set('gLock',Date.now()+5*60000);close('ovF');toast('5 erros: senha bloqueada por 5 minutos');ev('gerErrado','Senha de gerente bloqueada por 5 erros seguidos')}
+  else toast(`Senha errada (${5-n} tentativa${5-n>1?'s':''} restante${5-n>1?'s':''})`)},
+  '<button class="lnk" id="gForgot" style="width:100%;margin-top:10px">Esqueci a senha do gerente</button>');
+ $('#gForgot').onclick=()=>gForgot(then,sess)}
+function gCreate(then,sess){
+ pinPad('Crie a senha do gerente','6 números. Só o dono deve saber.',6,p1=>{
+  pinPad('Repita a senha do gerente','Digite os mesmos 6 números',6,async p2=>{
+   if(p1!==p2){toast('As senhas não são iguais. Comece de novo.');gCreate(then,sess);return true}
+   const s=crypto.getRandomValues(new Uint32Array(2)).join('-');ls.set('gp',{s,h:await hashPin(p1,s)});ls.set('gTry',0);
+   if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');toast('Senha do gerente criada');ev('gerente','Senha do gerente criada neste aparelho');then();return true});return true})}
+function gForgot(then,sess){
+ $('#mF').onclick=null;
+ $('#mF').innerHTML=`<div class="top"><h2>Trocar a senha do gerente</h2>${X}</div><p class="hint" style="margin-top:12px">Só o dono consegue: entre com o <b>e-mail e a senha do Painel do dono</b>. Precisa de internet.</p>
+ <label class="f">E-mail do dono</label><input id="gfE" value="dono@dogreal.app" autocomplete="off"><label class="f">Senha do painel</label><input id="gfP" type="password" autocomplete="off">
+ <button class="btn gold" id="gfGo" style="width:100%;margin-top:14px">Confirmar</button>`;open('ovF');
+ $('#gfGo').onclick=async()=>{const b=$('#gfGo');b.disabled=true;b.textContent='Conferindo…';
+  try{const c=await fbApp('reset');const em=$('#gfE').value.trim().toLowerCase();if(em!=='dono@dogreal.app')throw{code:'auth/invalid-credential'};
+   await c.F.signInWithEmailAndPassword(c.auth,em,$('#gfP').value);await c.F.signOut(c.auth);
+   ls.set('gp',null);ls.set('gLock',0);ls.set('gTry',0);ev('gerente','O dono trocou a senha do gerente');gCreate(then,sess)}
+  catch(err){b.disabled=false;b.textContent='Confirmar';toast(AUTHERR[err.code]||(err.message==='fb'?'Sem internet.':'Não deu certo: '+(err.code||err.message)))}}}
+// ações que pedem a senha do gerente
+function guard(sel,motivo){document.addEventListener('click',e=>{const t=e.target.closest(sel);if(!t||gPass)return;e.stopImmediatePropagation();e.preventDefault();
+ gerente(motivo,()=>{gPass=true;try{t.click()}finally{gPass=false}})},true)}
+guard('#mA [data-cn]','Cancelar pedido');
+guard('#stPg [data-aj]','Ajustar o estoque');guard('#stPg [data-ed]','Editar item do estoque');guard('#stPg #nwGo','Cadastrar item no estoque');
+guard('#zerar','Zerar as vendas');guard('#clOff','Desligar o painel');
+function admView(){
+ if(!gOk()){$('#admMain').style.display='none';$('#admLock').style.display='';
+  $('#admLock').innerHTML=`<div class="box" style="text-align:center;padding:34px 16px;max-width:520px;margin:20px auto"><h2 style="margin:0 0 8px">Configurar está trancado</h2><p style="color:var(--mut);margin:0 0 16px">Preços, produtos, funcionários e o painel só mudam com a <b>senha do gerente</b>.</p><button class="btn gold" id="admUn" style="min-height:56px;padding:0 40px;font-size:18px">Destrancar</button></div>`;
+  $('#admUn').onclick=()=>gerente('Entrar em Configurar',admView,true);
+  if(!$('#ovF').classList.contains('on'))gerente('Entrar em Configurar',admView,true);return}
+ $('#admLock').style.display='none';$('#admMain').style.display='';renderAdm();renderFu();renderCl()}
+['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,()=>{if(location.hash==='#admin'&&gOk())gUnlock=Date.now()},true));
+addEventListener('hashchange',()=>{if(location.hash!=='#admin')gUnlock=0});
+setInterval(()=>{if(location.hash==='#admin'&&!gOk()&&$('#admMain').style.display!=='none'){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));admView()}},15000);
+
 /* ======================= NAVEGAÇÃO ======================= */
-const VIEWS={balcao:renderPdv,caixa:renderCaixa,estoque:renderEst,relatorios:renderRel,admin:()=>{renderAdm();renderFu();renderCl()}};
+const VIEWS={balcao:renderPdv,caixa:renderCaixa,estoque:renderEst,relatorios:renderRel,admin:admView};
 function route(){const h=location.hash.slice(1),loja=h in VIEWS,pn=h==='painel';
  $('#v-menu').classList.toggle('on',!loja&&!pn);$('#v-loja').classList.toggle('on',loja);$('#v-painel').classList.toggle('on',pn);
  document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));
