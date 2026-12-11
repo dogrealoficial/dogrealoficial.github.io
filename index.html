@@ -224,6 +224,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lj{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
 .lj:last-child,.tl:last-child{border-bottom:0}
 .login{max-width:440px;margin:30px auto}
+.nav label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
 .fu{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .fu b{flex:1}
 .pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
@@ -731,13 +732,20 @@ $('#stPg').addEventListener('click',e=>{
 /* ======================= RELATÓRIOS ======================= */
 const rp={p:'dia',ref:new Date()};
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],SEM=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
-function range(p,ref){const d=new Date(ref.getFullYear(),ref.getMonth(),ref.getDate());let a,b,lab,cols,ix;
- if(p==='dia'){a=d;b=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);lab=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});cols=[...Array(24)].map((_,i)=>i+'h');ix=t=>new Date(t).getHours()}
+function range(p,ref){let a,b,lab,cols,ix,u='dia';
+ if(p==='per'){a=new Date(dstart(ref.a));const e=new Date(dstart(ref.b));b=new Date(e.getFullYear(),e.getMonth(),e.getDate()+1);
+  const f=x=>x.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});lab=ref.a===ref.b?f(a):`${f(a)} a ${f(e)}`;const n=Math.round((b-a)/864e5);
+  if(n<=62){cols=[...Array(n)].map((_,i)=>{const x=new Date(a.getFullYear(),a.getMonth(),a.getDate()+i);return x.getDate()+'/'+(x.getMonth()+1)});ix=t=>Math.round((dstart(dkey(t))-a)/864e5)}
+  else{u='mês';const m0=a.getFullYear()*12+a.getMonth(),m1=e.getFullYear()*12+e.getMonth();cols=[...Array(m1-m0+1)].map((_,i)=>{const m=m0+i;return MES[m%12]+'/'+String(Math.floor(m/12)).slice(2)});ix=t=>{const x=new Date(t);return x.getFullYear()*12+x.getMonth()-m0}}
+  return{a:+a,b:+b,lab,cols,ix,u}}
+ const d=new Date(ref.getFullYear(),ref.getMonth(),ref.getDate());
+ if(p==='dia'){a=d;b=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);lab=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});cols=[...Array(24)].map((_,i)=>i+'h');ix=t=>new Date(t).getHours();u='hora'}
  else if(p==='semana'){const w=(d.getDay()+6)%7;a=new Date(d.getFullYear(),d.getMonth(),d.getDate()-w);b=new Date(a.getFullYear(),a.getMonth(),a.getDate()+7);const e=new Date(b-864e5);lab=`${a.getDate()} ${MES[a.getMonth()]} a ${e.getDate()} ${MES[e.getMonth()]}`;cols=SEM;ix=t=>(new Date(t).getDay()+6)%7}
  else if(p==='mes'){a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,1);lab=a.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});const n=new Date(b-864e5).getDate();cols=[...Array(n)].map((_,i)=>String(i+1));ix=t=>new Date(t).getDate()-1}
- else{a=new Date(d.getFullYear(),0,1);b=new Date(d.getFullYear()+1,0,1);lab=String(d.getFullYear());cols=MES;ix=t=>new Date(t).getMonth()}
- return{a:+a,b:+b,lab,cols,ix}}
-function shift(p,ref,k){const d=new Date(ref);if(p==='dia')d.setDate(d.getDate()+k);else if(p==='semana')d.setDate(d.getDate()+7*k);else if(p==='mes'){d.setDate(1);d.setMonth(d.getMonth()+k)}else d.setFullYear(d.getFullYear()+k);return d}
+ else{a=new Date(d.getFullYear(),0,1);b=new Date(d.getFullYear()+1,0,1);lab=String(d.getFullYear());cols=MES;ix=t=>new Date(t).getMonth();u='mês'}
+ return{a:+a,b:+b,lab,cols,ix,u}}
+function shift(p,ref,k){if(p==='per'){const n=Math.round((dstart(ref.b)-dstart(ref.a))/864e5)+1,mv=x=>{const d=new Date(dstart(x));d.setDate(d.getDate()+k*n);return dkey(d)};return{a:mv(ref.a),b:mv(ref.b)}}
+ const d=new Date(ref);if(p==='dia')d.setDate(d.getDate()+k);else if(p==='semana')d.setDate(d.getDate()+7*k);else if(p==='mes'){d.setDate(1);d.setMonth(d.getMonth()+k)}else d.setFullYear(d.getFullYear()+k);return d}
 function addTo(r,o,k){r.t+=o.total;r.n++;r.taxa+=o.taxa||0;r.pay[o.pag]=(r.pay[o.pag]||0)+o.total;r.tipo[o.tipo]=(r.tipo[o.tipo]||0)+o.total;r.s[k]=(r.s[k]||0)+o.total;
  o.items.forEach(i=>{const x=r.prods[i.nome]||(r.prods[i.nome]=[0,0]);x[0]+=i.qty;x[1]+=i.preco*i.qty;i.adds.forEach(a=>r.adds[a]=(r.adds[a]||0)+i.qty)})}
 const blank=()=>({t:0,n:0,taxa:0,canc:0,pay:{},tipo:{},prods:{},adds:{},s:{},compras:0,ret:0});
@@ -754,6 +762,11 @@ function archive(){const lim=Date.now()-120*864e5,old=ORD.filter(o=>o.at<lim);if
  old.forEach(o=>{const k=dkey(o.at),d=DIAS[k]||(DIAS[k]=blank());if(o.cancel){d.canc++;return}addTo(d,o,new Date(o.at).getHours())});
  Object.values(DIAS).forEach(d=>{delete d.compras;delete d.ret});
  ORD=ORD.filter(o=>o.at>=lim);ls.set('dias',DIAS);sv.ord()}
+const PERS=[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano'],['per','Escolher datas']];
+const perDef=()=>{const t=new Date();return{a:dkey(new Date(t.getFullYear(),t.getMonth(),1)),b:dkey(t)}};
+const perNav=(p,ref,lab,id)=>p==='per'?`<div class="nav" style="flex-wrap:wrap"><label style="flex:1 1 140px">De<input type="date" id="${id}A" value="${ref.a}" max="${dkey(Date.now())}"></label><label style="flex:1 1 140px">Até<input type="date" id="${id}B" value="${ref.b}" max="${dkey(Date.now())}"></label></div>`:
+ `<div class="nav"><button data-${id==='rp'?'sh':'ns'}="-1" aria-label="Anterior">‹</button><strong>${esc(lab)}</strong><button data-${id==='rp'?'sh':'ns'}="1" aria-label="Próximo">›</button></div>`;
+function perRead(id){let a=$('#'+id+'A').value,b=$('#'+id+'B').value;if(!a||!b)return null;if(a>b)[a,b]=[b,a];return{a,b}}
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 let relFull=false;addEventListener('hashchange',()=>{if(location.hash!=='#relatorios')relFull=false});
 function relMine(){const me=FN.nome,os=todayOrders().filter(o=>o.func===me),ok=os.filter(o=>!o.cancel),r=blank();ok.forEach(o=>addTo(r,o,0));
@@ -771,30 +784,31 @@ function relMine(){const me=FN.nome,os=todayOrders().filter(o=>o.func===me),ok=o
 function renderRel(){
  if(FUNCS.length&&FN&&!relFull)return relMine();
  const {r,g}=collect(rp.p,rp.ref),{r:pr}=collect(rp.p,shift(rp.p,rp.ref,-1));
- const tk=r.n?r.t/r.n:0,ch=pct(r.t,pr.t),nm={dia:'dia anterior',semana:'semana anterior',mes:'mês anterior',ano:'ano anterior'}[rp.p];
+ const tk=r.n?r.t/r.n:0,ch=pct(r.t,pr.t),nm={dia:'dia anterior',semana:'semana anterior',mes:'mês anterior',ano:'ano anterior',per:'período anterior do mesmo tamanho'}[rp.p];
  let vals=g.cols.map((_,i)=>r.s[i]||0),labs=g.cols.slice();
  if(rp.p==='dia'){const nz=vals.map((v,i)=>v?i:-1).filter(i=>i>=0);const a=nz.length?Math.min(...nz,17):17,b=nz.length?Math.max(...nz,23):23;vals=vals.slice(a,b+1);labs=labs.slice(a,b+1)}
  const mx=Math.max(...vals,1),bi=vals.indexOf(Math.max(...vals)),dense=vals.length>16;
  const prods=Object.entries(r.prods).sort((a,b)=>b[1][0]-a[1][0]),adds=Object.entries(r.adds).sort((a,b)=>b[1]-a[1]);
  const bars=(o)=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),m=Math.max(...e.map(x=>x[1]),1);return e.length?e.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><div class="tr"><i style="width:${v/m*100}%"></i></div><span class="money">${R(v)}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'};
  const bestTxt=r.t&&rp.p!=='dia'?`Melhor ${rp.p==='ano'?'mês':'dia'}: <b>${esc(labs[bi])}</b>, ${R(vals[bi])}`:r.t?`Horário mais forte: <b>${esc(labs[bi])}</b>, ${R(vals[bi])}`:'';
- $('#rpPg').innerHTML=`<div class="per"><div class="seg">${[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']].map(([k,l])=>`<button data-pp="${k}" class="${rp.p===k?'on':''}">${l}</button>`).join('')}</div>
- <div class="nav"><button data-sh="-1" aria-label="Anterior">‹</button><strong>${esc(g.lab)}</strong><button data-sh="1" aria-label="Próximo">›</button></div></div>
+ $('#rpPg').innerHTML=`<div class="per"><div class="seg">${PERS.map(([k,l])=>`<button data-pp="${k}" class="${rp.p===k?'on':''}">${l}</button>`).join('')}</div>
+ ${perNav(rp.p,rp.ref,g.lab,'rp')}</div>${rp.p==='per'?`<p style="margin:-4px 0 12px;font-weight:700">${esc(g.lab)}</p>`:''}
  <div class="kpis"><div class="kpi main"><span>Faturamento</span><b class="money">${R(r.t)}</b><small>${ch==null?'':`${ch>=0?'▲':'▼'} ${Math.abs(ch)}% vs ${nm}`}</small></div>
  <div class="kpi"><span>Pedidos</span><b>${r.n}</b><small style="color:var(--mut)">${r.canc?r.canc+' cancelado'+(r.canc>1?'s':''):'nenhum cancelado'}</small></div>
  <div class="kpi"><span>Ticket médio</span><b class="money">${R(tk)}</b><small style="color:var(--mut)">por pedido</small></div>
  <div class="kpi"><span>Compras de estoque</span><b class="money">${R(r.compras)}</b><small style="color:var(--mut)">${r.ret?'retiradas do caixa '+R(r.ret):'lançadas nas entradas'}</small></div></div>
- <h2>Vendas por ${rp.p==='dia'?'hora':rp.p==='ano'?'mês':'dia'}</h2>
+ <h2>Vendas por ${g.u}</h2>
  <div class="box">${r.t?`<p style="margin:0 0 4px">${bestTxt}</p><div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>
  <div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${bars(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">Tipo de pedido</h3>${bars(r.tipo)}</div></div>
  <h2>Produtos mais vendidos</h2>
  <div class="box">${prods.length?`<table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Valor</th></tr></thead><tbody>${prods.map(([k,v],i)=>`<tr><td>${i+1}</td><td>${esc(k)}</td><td class="n">${v[0]}</td><td class="n">${R(v[1])}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Sem vendas.</p>'}
  ${adds.length?`<h3 style="margin:16px 0 4px;font-size:17px">Adicionais mais pedidos</h3><p style="margin:0;color:var(--mut)">${adds.map(([k,v])=>`${esc(k)} (${v})`).join(' · ')}</p>`:''}</div>
  <div class="row"><button class="btn alt" id="rpCopy">Copiar resumo para o WhatsApp</button><button class="btn alt" id="rpPrint">Imprimir resumo</button></div>`;
- rp.txt=[`*Dog Real · Relatório ${rp.p==='mes'?'mensal':rp.p==='ano'?'anual':rp.p==='semana'?'semanal':'do dia'}*`,g.lab,'',`Faturamento: ${R(r.t)}${ch==null?'':` (${ch>=0?'+':''}${ch}% vs ${nm})`}`,`Pedidos: ${r.n}`,`Ticket médio: ${R(tk)}`,`Compras de estoque: ${R(r.compras)}`,'','Pagamentos:',...Object.entries(r.pay).map(([k,v])=>`  ${k}: ${R(v)}`),'','Mais vendidos:',...prods.slice(0,10).map(([k,v],i)=>`  ${i+1}. ${k} — ${v[0]} un`)].join('\n').replace(/ /g,' ');
+ rp.txt=[`*Dog Real · Relatório ${rp.p==='per'?'do período':rp.p==='mes'?'mensal':rp.p==='ano'?'anual':rp.p==='semana'?'semanal':'do dia'}*`,g.lab,'',`Faturamento: ${R(r.t)}${ch==null?'':` (${ch>=0?'+':''}${ch}% vs ${nm})`}`,`Pedidos: ${r.n}`,`Ticket médio: ${R(tk)}`,`Compras de estoque: ${R(r.compras)}`,'','Pagamentos:',...Object.entries(r.pay).map(([k,v])=>`  ${k}: ${R(v)}`),'','Mais vendidos:',...prods.slice(0,10).map(([k,v],i)=>`  ${i+1}. ${k} — ${v[0]} un`)].join('\n').replace(/ /g,' ');
 }
+$('#rpPg').addEventListener('change',e=>{if(/^rp[AB]$/.test(e.target.id)){const r=perRead('rp');if(r){rp.ref=r;renderRel()}}});
 $('#rpPg').addEventListener('click',async e=>{
- const pp=e.target.closest('[data-pp]');if(pp){rp.p=pp.dataset.pp;rp.ref=new Date();renderRel()}
+ const pp=e.target.closest('[data-pp]');if(pp){rp.p=pp.dataset.pp;rp.ref=rp.p==='per'?perDef():new Date();renderRel()}
  const sh=e.target.closest('[data-sh]');if(sh){rp.ref=shift(rp.p,rp.ref,+sh.dataset.sh);renderRel()}
  if(e.target.id==='rpCopy')copyText(rp.txt,'Resumo copiado: cole no WhatsApp');
  if(e.target.id==='rpPrint'){if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(rp.txt.replace(/\*/g,'').split('\n'),1)}catch(err){toast('Falha ao imprimir')}}
@@ -1014,11 +1028,11 @@ function clPill(){const b=$('#clPill');if(!b)return;if(!CL.on){b.style.display='
  if($('#clBox')&&location.hash==='#admin'&&!$('#clBox').contains(document.activeElement))renderCl()}
 $('#clPill').onclick=()=>location.hash='#admin';
 async function clStart(){if(!CL.on||clL)return;try{const c=await fbApp('loja');if(clL)return;clL=true;
- c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja()}})}catch(e){setTimeout(clStart,30000)}}
+ c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen()}})}catch(e){setTimeout(clStart,30000)}}
 addEventListener('online',()=>{if(!clL)clStart();flush()});
 setInterval(()=>{if(CL.on){if(pend())flush();syncLoja()}},5*60000);
-function ev(tipo,txt,val){if(!CL.on)return;const at=Date.now(),id=DEV+'_'+at.toString(36)+Math.random().toString(36).slice(2,5);
- put('eventos',id,{at,dia:dkey(at),dev:DEV,loja:CL.nome,func:who(),tipo,txt,val:val??null});syncLoja()}
+function ev(tipo,txt,val,fu){if(!CL.on)return;const at=Date.now(),id=DEV+'_'+at.toString(36)+Math.random().toString(36).slice(2,5);
+ put('eventos',id,{at,dia:dkey(at),dev:DEV,loja:CL.nome,func:fu??who(),tipo,txt,val:val??null});if(tipo==='estoque')syncDay(dkey(at));syncLoja()}
 function syncOrder(o){if(!CL.on)return;put('pedidos',DEV+'_'+o.id,{...o,dev:DEV,loja:CL.nome,dia:dkey(o.at)});syncDay(dkey(o.at))}
 function syncCx(c){if(!CL.on)return;put('caixas',DEV+'_'+c.id,{...c,dev:DEV,loja:CL.nome,dia:dkey(c.aberto),aberto_:!c.fechado});syncLoja()}
 function dayRes(k){const r=blank();r.func={};const a=dstart(k),b=range('dia',new Date(a)).b;
@@ -1028,6 +1042,19 @@ function dayRes(k){const r=blank();r.func={};const a=dstart(k),b=range('dia',new
 function syncDay(k){if(!CL.on)return;put('resumo',k+'_'+DEV,{...dayRes(k),dia:k,dev:DEV,loja:CL.nome,at:Date.now()})}
 let slT;function syncLoja(){if(!CL.on)return;clearTimeout(slT);slT=setTimeout(()=>put('lojas',DEV,{dev:DEV,nome:CL.nome,at:Date.now(),func:who(),funcs:FUNCS.map(f=>f.nome),
  cx:CX?{aberto:CX.aberto,op:CX.op||'',troco:CX.troco,vendas:cxRes(CX).total,n:cxRes(CX).n}:null,est:EST,pend:pend()}),1500)}
+/* ordens de estoque mandadas pelo dono no painel */
+let cmdOn=false;
+function cmdListen(){if(cmdOn||!clU||!apps.loja)return;cmdOn=true;const c=apps.loja;
+ c.F.onSnapshot(c.F.query(c.F.collection(c.db,'comandos'),c.F.where('dev','==',DEV),c.F.where('ok','==',false)),s=>s.docs.forEach(d=>cmdApply(d.id,d.data())),()=>{cmdOn=false;setTimeout(cmdListen,60000)})}
+function cmdApply(id,c){const done=ls.get('cmdOk',[]);
+ if(!done.includes(id)){let it=est(c.item),txt='';const r3=x=>Math.round(x*1000)/1000;
+  if(c.op==='novo'&&!it){EST.push({id:c.item,nome:c.nome,un:c.un||'un',qtd:+c.q||0,min:+c.min||0});txt=`Cadastrou no estoque: ${c.nome} (${fq(+c.q||0)} ${c.un||'un'})`}
+  else if(it&&c.op==='in'){it.qtd=r3(it.qtd+(+c.q));MOV.push({at:Date.now(),id:it.id,nome:it.nome,t:'in',q:+c.q,v:+c.v||0,func:'Dono (painel)'});txt=`Entrada no estoque: ${fq(+c.q)} ${it.un} de ${it.nome}`}
+  else if(it&&c.op==='aj'){MOV.push({at:Date.now(),id:it.id,nome:it.nome,t:'aj',q:r3(c.q-it.qtd),v:0,func:'Dono (painel)'});txt=`Ajustou o estoque de ${it.nome}: de ${fq(it.qtd)} para ${fq(+c.q)} ${it.un}`;it.qtd=+c.q}
+  if(it&&c.min!=null&&c.op!=='novo'&&+c.min!==it.min){it.min=+c.min;txt+=(txt?' · ':'')+`Aviso de ${it.nome} quando chegar em ${fq(it.min)} ${it.un}`}
+  done.push(id);ls.set('cmdOk',done.slice(-300));
+  if(txt){sv.est();sv.mov();ev('estoque',txt+' (pelo painel)',+c.v||null,'Dono (painel)');toast('O dono atualizou o estoque: '+txt);const h=location.hash;if(h==='#estoque')renderEst();if(h==='#balcao')renderPdv()}}
+ put('comandos',id,{...c,ok:true,okAt:Date.now()})}
 let mvT={};function menuEv(txt,key){clearTimeout(mvT[key]);mvT[key]=setTimeout(()=>ev('cardapio',txt),4000)}
 function clSeed(){if(!CL.on)return;const days=new Set(ORD.map(o=>dkey(o.at)));Object.keys(DIAS).forEach(k=>days.add(k));
  days.forEach(syncDay);ORD.filter(o=>dkey(o.at)===dkey(Date.now())).forEach(o=>put('pedidos',DEV+'_'+o.id,{...o,dev:DEV,loja:CL.nome,dia:dkey(o.at)}));
@@ -1075,6 +1102,7 @@ function pnSub(){pnStop();const {F,db}=apps.painel,g=range(PN.p,PN.ref),k=dkey(g
  PN.ped=[];PN.evs=[];PN.cxs=[];PN.res=[];PN.loaded=false;
  L(F.collection(db,'lojas'),'lojas');
  L(F.query(F.collection(db,'caixas'),F.where('aberto_','==',true)),'cxa');
+ PN.un.push(F.onSnapshot(F.query(F.collection(db,'comandos'),F.where('ok','==',false)),x=>{PN.cmd=x.docs.map(d=>d.data());pnRender()},()=>{PN.cmd=[]}));
  if(PN.p==='dia'){L(F.query(F.collection(db,'pedidos'),F.where('dia','==',k)),'ped',()=>PN.loaded=true);L(F.query(F.collection(db,'eventos'),F.where('dia','==',k)),'evs');L(F.query(F.collection(db,'caixas'),F.where('dia','==',k)),'cxs')}
  else L(F.query(F.collection(db,'resumo'),F.where('dia','>=',k),F.where('dia','<',dkey(g.b))),'res',()=>PN.loaded=true);
  pnRender()}
@@ -1094,8 +1122,8 @@ function pnRender(){if(location.hash!=='#painel'||!PN.u)return;
  const mx=Math.max(...vals,1),bi=vals.indexOf(Math.max(...vals)),dense=vals.length>16;
  const prods=Object.entries(r.prods).sort((a,b)=>b[1][0]-a[1][0]).slice(0,10);
  const fus=Object.entries(fu).sort((a,b)=>b[1].t-a[1].t);
- let h=`<div class="per"><div class="seg">${[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']].map(([k,l])=>`<button data-np="${k}" class="${PN.p===k?'on':''}">${l}</button>`).join('')}</div>
- <div class="nav"><button data-ns="-1" aria-label="Anterior">‹</button><strong>${esc(today?'Hoje · '+g.lab:g.lab)}</strong><button data-ns="1" aria-label="Próximo">›</button></div></div>`;
+ let h=`<div class="per"><div class="seg">${PERS.map(([k,l])=>`<button data-np="${k}" class="${PN.p===k?'on':''}">${l}</button>`).join('')}</div>
+ ${perNav(PN.p,PN.ref,today?'Hoje · '+g.lab:g.lab,'pn')}</div>${PN.p==='per'?`<p style="margin:-4px 0 12px;font-weight:700">${esc(g.lab)}</p>`:''}`;
  if(PN.err)h+=`<div class="closed" style="margin:0 0 14px"><span>${PN.err==='permission-denied'?'Esta conta não tem acesso aos dados. Confira as regras do cofre no Firebase.':'Sem conexão com o cofre agora. Os números voltam sozinhos quando a internet voltar.'}</span></div>`;
  // lojas agora
  if(PN.p==='dia'&&PN.lojas.length)h+=`<div class="box" style="margin-bottom:14px">${PN.lojas.sort((a,b)=>b.at-a.at).map(l=>{const cx=PN.cxa.find(c=>c.dev===l.dev);const on=Date.now()-l.at<12*60000;
@@ -1114,15 +1142,37 @@ function pnRender(){if(location.hash!=='#painel'||!PN.u)return;
   h+=`<h2>Pedidos (${ped.length})</h2><div class="box">${ped.map(o=>`<div class="it" data-po="${esc(o.dev+'_'+o.id)}" role="button" tabindex="0" style="cursor:pointer;${o.cancel?'opacity:.55':''}"><div class="t"><b>#${pad(o.n)} · ${hm(o.at)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · <span class="down">CANCELADO</span>':''}</b><small>${o.func?`<span class="who">${esc(o.func)}</span>`:''}${esc(o.pag)} · ${esc(itemsTxt(o.items))}</small></div><b class="money">${R(o.total)}</b></div>`).join('')||'<p style="color:var(--mut);margin:0">Nenhum pedido.</p>'}</div>`;
   const cxs=PN.cxs.slice().sort((a,b)=>a.aberto-b.aberto);
   h+=`<h2>Caixas do dia</h2><div class="box" style="overflow-x:auto">${cxs.length?`<table><thead><tr><th>Aberto</th><th>Por</th><th class="n">Troco</th><th class="n">Vendas</th><th>Fechado</th><th class="n">Conferência</th></tr></thead><tbody>${cxs.map(c=>`<tr><td>${hm(c.aberto)}</td><td>${esc(c.op||'–')}</td><td class="n">${R(c.troco)}</td><td class="n">${c.res?R(c.res.total):'–'}</td><td>${c.fechado?hm(c.fechado)+(c.fechPor?' · '+esc(c.fechPor):''):'<b class="up">aberto</b>'}</td><td class="n ${c.fechado&&Math.abs(c.dif)>=.01?(c.dif<0?'down':'up'):''}">${c.fechado?(Math.abs(c.dif)<.01?'certinho':(c.dif<0?'faltou ':'sobrou ')+R(Math.abs(c.dif))):''}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Nenhum caixa aberto neste dia.</p>'}</div>`}
- else h+=`<h2>Vendas por ${PN.p==='ano'?'mês':'dia'}</h2><div class="box">${r.t?`<div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>`;
+ else h+=`<h2>Vendas por ${g.u}</h2><div class="box">${r.t?`<div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>`;
  h+=`<div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${hb(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">Mais vendidos</h3>${prods.length?prods.map(([k,v])=>`<div class="tot"><span>${v[0]}x ${esc(k)}</span><span class="money">${R(v[1])}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'}</div></div>`;
- const est=PN.lojas.flatMap(l=>(l.est||[]).map(e=>({...e,lj:l.nome}))).sort((a,b)=>(a.qtd>a.min)-(b.qtd>b.min));
- if(est.length)h+=`<h2>Estoque agora</h2><div class="box">${est.map(e=>`<div class="tot"><span>${esc(e.nome)}${e.qtd<=0?'<span class="badge zero">acabou</span>':e.qtd<=e.min?'<span class="badge low">repor</span>':''}${PN.lojas.length>1?` <small style="color:var(--mut)">${esc(e.lj)}</small>`:''}</span><b class="${e.qtd<=e.min?'down':''}">${fq(e.qtd)} ${esc(e.un)}</b></div>`).join('')}</div>`;
+ if(PN.lojas.length){h+=`<h2>Estoque agora</h2><p style="margin:-4px 0 10px;color:var(--mut)">Mude daqui e o aparelho da loja recebe sozinho.</p>`;
+  PN.lojas.forEach(l=>{const es=(l.est||[]).slice().sort((a,b)=>(a.qtd>a.min)-(b.qtd>b.min));
+   h+=`<div class="box" style="margin-bottom:12px">${PN.lojas.length>1?`<h3 style="margin:0 0 6px">${esc(l.nome)}</h3>`:''}${es.map(e=>{const pend=(PN.cmd||[]).filter(c=>c.dev===l.dev&&c.item===e.id).length;
+    return`<div class="st"><div><b>${esc(e.nome)}</b>${e.qtd<=0?'<span class="badge zero">acabou</span>':e.qtd<=e.min?'<span class="badge low">repor</span>':''}<small>mínimo ${fq(e.min)} ${esc(e.un)}${pend?' · <b style="color:var(--gold2)">aguardando a loja receber</b>':''}</small></div>
+    <div class="q ${e.qtd<=e.min?'low':''}">${fq(e.qtd)} <small style="display:inline;font-size:15px;font-weight:600">${esc(e.un)}</small></div>
+    <div class="acts"><button class="btn gold" data-se="${esc(l.dev)}|${esc(e.id)}">+ Entrada</button><button class="btn alt" data-sa="${esc(l.dev)}|${esc(e.id)}">Ajustar</button></div></div>`}).join('')}
+   <div class="row"><button class="btn ghost" data-sn="${esc(l.dev)}">+ Cadastrar item novo</button></div>${(PN.cmd||[]).some(c=>c.dev===l.dev&&c.op==='novo')?'<p style="color:var(--gold2);font-weight:700;margin:8px 0 0">Item novo aguardando a loja receber</p>':''}</div>`})}
  const funcs=[...new Set(PN.lojas.flatMap(l=>l.funcs||[]))];
  if(funcs.length)h+=`<h2>Funcionários cadastrados</h2><div class="box"><p style="margin:0">${funcs.map(n=>`<span class="who" style="font-size:15px;padding:4px 12px;margin:3px">${esc(n)}</span>`).join('')}</p></div>`;
  const keep=$('#pnPg .box[style*="max-height"]')?.scrollTop;$('#pnPg').innerHTML=h;if(keep){const b=$('#pnPg .box[style*="max-height"]');if(b)b.scrollTop=keep}}
+$('#pnPg').addEventListener('change',e=>{if(/^pn[AB]$/.test(e.target.id)){const r=perRead('pn');if(r){PN.ref=r;pnSub()}}});
+async function pnCmd(dev,d){const {F,db}=apps.painel,id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ try{await Promise.race([F.setDoc(F.doc(db,'comandos',id),{dev,at:Date.now(),ok:false,por:'dono',v:0,min:null,...d}),new Promise((_,n)=>setTimeout(()=>n(new Error('tempo')),15000))]);close('ovB');toast('Enviado para a loja')}
+ catch(e){toast(e.code==='permission-denied'?'O cofre recusou: cole as regras novas no Firebase':'Não enviou: confira a internet')}}
 $('#pnPg').addEventListener('click',e=>{
- const np=e.target.closest('[data-np]');if(np){PN.p=np.dataset.np;PN.ref=new Date();return pnSub()}
+ const se=e.target.closest('[data-se],[data-sa]');if(se){const [dev,iid]=(se.dataset.se||se.dataset.sa).split('|'),l=PN.lojas.find(x=>x.dev===dev),it=(l.est||[]).find(x=>x.id===iid),isIn=!!se.dataset.se;
+  $('#mB').innerHTML=`<div class="top"><h2>${isIn?'Entrada':'Ajustar'}: ${esc(it.nome)}</h2>${X}</div><p style="color:var(--mut)">A loja tem agora ${fq(it.qtd)} ${esc(it.un)}.</p>
+  ${isIn?`<label class="f">Quanto chegou? (${esc(it.un)})</label><input id="smQ" inputmode="decimal"><label class="f">Quanto você pagou? (opcional)</label><input id="smV" inputmode="decimal" placeholder="R$ 0,00">`
+  :`<label class="f">Quantidade certa agora (${esc(it.un)})</label><input id="smQ" inputmode="decimal"><label class="f">Avisar quando chegar em</label><input id="smM" inputmode="decimal" value="${br(it.min)}">`}
+  <button class="btn gold" id="smGo" style="width:100%;margin-top:16px">Enviar para a loja</button>`;open('ovB');$('#smQ').focus();
+  $('#smGo').onclick=()=>{const qs=$('#smQ').value.trim(),q=num(qs);
+   if(isIn){if(!q)return toast('Informe a quantidade');pnCmd(dev,{op:'in',item:iid,q,v:num($('#smV').value)})}
+   else{const m=num($('#smM').value);if(qs===''&&m===it.min)return toast('Nada mudou');pnCmd(dev,qs===''?{op:'min',item:iid,min:m}:{op:'aj',item:iid,q,min:m})}};return}
+ const sn=e.target.closest('[data-sn]');if(sn){const dev=sn.dataset.sn;
+  $('#mB').innerHTML=`<div class="top"><h2>Cadastrar item no estoque</h2>${X}</div><label class="f">Nome</label><input id="snN" placeholder="Ex.: Refrigerante 2 litros"><label class="f">Unidade</label><select id="snU">${UN.map(u=>`<option>${u}</option>`).join('')}</select>
+  <label class="f">Quantidade atual</label><input id="snQ" inputmode="decimal"><label class="f">Avisar quando chegar em</label><input id="snM" inputmode="decimal"><button class="btn gold" id="snGo" style="width:100%;margin-top:16px">Enviar para a loja</button>`;open('ovB');
+  $('#snGo').onclick=()=>{const n=$('#snN').value.trim();if(!n)return toast('Digite o nome');pnCmd(dev,{op:'novo',item:'e'+Date.now().toString(36),nome:n,un:$('#snU').value,q:num($('#snQ').value),min:num($('#snM').value)})};return}
+
+ const np=e.target.closest('[data-np]');if(np){PN.p=np.dataset.np;PN.ref=PN.p==='per'?perDef():new Date();return pnSub()}
  const ns=e.target.closest('[data-ns]');if(ns){PN.ref=shift(PN.p,PN.ref,+ns.dataset.ns);return pnSub()}
  const fu=e.target.closest('[data-fu]');if(fu){PN.fu=fu.dataset.fu;return pnRender()}
  const po=e.target.closest('[data-po]');if(po){const o=PN.ped.find(x=>x.dev+'_'+x.id===po.dataset.po);if(!o)return;
