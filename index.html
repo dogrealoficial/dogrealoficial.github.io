@@ -288,7 +288,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
         <div class="tot big" style="margin-top:8px"><span>Total</span><span class="money" id="pTot"></span></div>
         <button class="btn gold big" id="pPrint">Finalizar e imprimir</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost" id="pClear">Limpar</button><button class="btn alt" id="pSave">Finalizar sem imprimir</button></div>
-        <button class="btn ghost" id="histBtn" style="width:100%;margin-top:8px">Pedidos de hoje</button>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="histBtn">Pedidos de hoje</button><button class="btn ghost" id="mvBal">Troco motoboy / tirar dinheiro</button></div>
       </div>
     </aside>
   </section>
@@ -612,6 +612,7 @@ async function finishPrint(S){
 }
 $('#pSave').onclick=()=>{const o=finish();if(o)toast('Pedido #'+pad(o.n)+' registrado')};
 $('#pPrint').onclick=()=>finishPrint(T);
+$('#mvBal').onclick=()=>mvModal('ret');
 $('#histBtn').onclick=()=>{renderHist();open('ovA')};
 function renderHist(){
  const h=todayOrders().slice().reverse(),ok=h.filter(o=>!o.cancel);
@@ -628,6 +629,18 @@ $('#mA').addEventListener('click',async e=>{
 });
 
 /* ======================= CAIXA ======================= */
+const MVR={ret:['Troco para motoboy','Pagamento de fornecedor','Gás','Outro'],ref:['Motoboy devolveu o troco','Troco extra','Outro']};
+function mvModal(t){if(!CX){openCaixa(true);return}
+ $('#mB').innerHTML=`<div class="top"><h2>${t==='ret'?'Tirar dinheiro do caixa':'Colocar dinheiro no caixa'}</h2>${X}</div>
+ <p style="color:var(--mut);margin:6px 0 0">${t==='ret'?'Lance aqui todo dinheiro que sair da gaveta, para o caixa bater no fim do dia.':'Lance aqui todo dinheiro que voltar para a gaveta.'}</p>
+ <label class="f">Por quê?</label><div class="seg" id="mvR">${MVR[t].map((r,i)=>`<button data-r="${esc(r)}" class="${i===0?'on':''}">${esc(r)}</button>`).join('')}</div>
+ <label class="f">Valor</label><input id="mvV" inputmode="decimal" placeholder="0,00">
+ <label class="f" id="mvDL">Nome do motoboy ou detalhe (opcional)</label><input id="mvD">
+ <button class="btn gold" id="mvGo" style="width:100%;margin-top:16px;min-height:54px">Registrar</button>`;open('ovB');$('#mvV').focus();
+ let why=MVR[t][0];$('#mvR').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;why=b.dataset.r;$('#mvR').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#mvDL').textContent=why==='Outro'?'Qual o motivo?':/motoboy/i.test(why)?'Nome do motoboy (opcional)':'Detalhe (opcional)'};
+ $('#mvGo').onclick=()=>{const v=num($('#mvV').value);if(!v)return toast('Informe o valor');const x=$('#mvD').value.trim();if(why==='Outro'&&!x)return toast('Escreva o motivo');
+  const d=why==='Outro'?x:why+(x?' · '+x:'');CX.movs.push({at:Date.now(),t,v,d,func:who()});sv.cx();close('ovB');refresh();syncCx(CX);
+  ev(t,`${t==='ret'?'Tirou do caixa':'Colocou no caixa'}: ${d}`,v);toast(`${t==='ret'?'Saída':'Entrada'} de ${R(v)} registrada`)}}
 function cxRes(c){
  const os=ORD.filter(o=>o.cx===c.id&&!o.cancel),pay={Pix:0,'Cartão':0,Dinheiro:0};
  os.forEach(o=>pay[o.pag]=(pay[o.pag]||0)+o.total);
@@ -658,8 +671,8 @@ function renderCaixa(){
  <div class="kpis"><div class="kpi main"><span>Vendido até agora</span><b class="money">${R(r.total)}</b><small>${r.n} pedido${r.n===1?'':'s'}</small></div>
  <div class="kpi"><span>Dinheiro que deve ter na gaveta</span><b class="money">${R(r.esperado)}</b><small style="color:var(--mut)">troco ${R(CX.troco)} + vendas em dinheiro${r.sup?' + reforços':''}${r.sang?' − retiradas':''}</small></div>
  <div class="kpi"><span>Pix</span><b class="money">${R(r.pay.Pix)}</b></div><div class="kpi"><span>Cartão</span><b class="money">${R(r.pay['Cartão'])}</b></div><div class="kpi"><span>Dinheiro</span><b class="money">${R(r.pay.Dinheiro)}</b></div></div>
- <div class="row"><button class="btn alt" data-mv="ret">Retirada de dinheiro</button><button class="btn alt" data-mv="ref">Reforço de troco</button><button class="btn red" id="cxClose">Fechar caixa</button></div>
- <h2>Retiradas e reforços</h2>${CX.movs.length?`<div class="box">${CX.movs.map(m=>`<div class="tot"><span>${hm(m.at)} · ${m.t==='ret'?'Retirada':'Reforço'}${m.d?' · '+esc(m.d):''}</span><span class="money ${m.t==='ret'?'down':'up'}">${m.t==='ret'?'−':'+'} ${R(m.v)}</span></div>`).join('')}</div>`:'<p style="color:var(--mut);margin:0">Nenhuma movimentação.</p>'}
+ <div class="row"><button class="btn alt" data-mv="ret">Tirar dinheiro (troco motoboy…)</button><button class="btn alt" data-mv="ref">Colocar dinheiro</button><button class="btn red" id="cxClose">Fechar caixa</button></div>
+ <h2>Dinheiro que saiu e entrou</h2>${CX.movs.length?`<div class="box">${CX.movs.map(m=>`<div class="tot"><span>${hm(m.at)} · ${m.t==='ret'?'Saída':'Entrada'}${m.d?' · '+esc(m.d):''}${m.func?' · <b>'+esc(m.func)+'</b>':''}</span><span class="money ${m.t==='ret'?'down':'up'}">${m.t==='ret'?'−':'+'} ${R(m.v)}</span></div>`).join('')}</div>`:'<p style="color:var(--mut);margin:0">Nenhuma movimentação.</p>'}
  ${histHTML}`;
 }
 $('#cxPg').addEventListener('click',async e=>{
@@ -667,10 +680,7 @@ $('#cxPg').addEventListener('click',async e=>{
  const vc=e.target.closest('[data-vcx]');if(vc)return showPaper(cxLines(CXS.find(x=>x.id===vc.dataset.vcx)),'Fechamento de caixa');
  const sc=e.target.closest('[data-scx]');if(sc)return sendModal(CXS.find(x=>x.id===sc.dataset.scx));
  const mv=e.target.closest('[data-mv]');
- if(mv){const t=mv.dataset.mv;$('#mB').innerHTML=`<div class="top"><h2>${t==='ret'?'Retirada de dinheiro':'Reforço de troco'}</h2>${X}</div>
-  <label class="f">Valor</label><input id="mvV" inputmode="decimal" placeholder="0,00"><label class="f">Motivo</label><input id="mvD" placeholder="${t==='ret'?'Ex.: pagamento do gás':'Ex.: troco extra'}">
-  <button class="btn" id="mvGo" style="width:100%;margin-top:16px">Registrar</button>`;open('ovB');$('#mvV').focus();
-  $('#mvGo').onclick=()=>{const v=num($('#mvV').value);if(!v)return toast('Informe o valor');const d=$('#mvD').value.trim();CX.movs.push({at:Date.now(),t,v,d,func:who()});sv.cx();close('ovB');renderCaixa();syncCx(CX);ev(t,`${t==='ret'?'Retirada de dinheiro':'Reforço de troco'}${d?': '+d:''}`,v)}}
+ if(mv)mvModal(mv.dataset.mv);
  if(e.target.id==='cxClose'){const r=cxRes(CX);
   $('#mB').innerHTML=`<div class="top"><h2>Fechar caixa</h2>${X}</div>
   <p class="hint" style="margin-top:12px">Conte o dinheiro da gaveta e digite abaixo.</p>
@@ -787,6 +797,8 @@ function relMine(){const me=FN.nome,os=todayOrders().filter(o=>o.func===me),ok=o
  <div class="kpi"><span>Ticket médio</span><b class="money">${R(tk)}</b></div></div>
  <div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${bars(r.pay)}</div>
  <div class="box"><h3 style="margin-bottom:8px">O que você vendeu</h3>${prods.length?prods.map(([k,v])=>`<div class="tot"><span>${v[0]}x ${esc(k)}</span><span class="money">${R(v[1])}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Nada ainda.</p>'}</div></div>
+ ${(()=>{const mv=[CX,...CXS].filter(Boolean).flatMap(c=>c.movs||[]).filter(m=>m.func===me&&dkey(m.at)===dkey(Date.now())).sort((a,b)=>a.at-b.at);
+  return mv.length?`<h2>Dinheiro que você tirou ou colocou</h2><div class="box">${mv.map(m=>`<div class="tot"><span>${hm(m.at)} · ${esc(m.d||'')}</span><span class="money ${m.t==='ret'?'down':'up'}">${m.t==='ret'?'−':'+'} ${R(m.v)}</span></div>`).join('')}</div>`:''})()}
  <div class="row" style="margin-top:22px"><button class="btn ghost" id="rpFull">Relatório completo (senha do gerente)</button></div>`;
  $('#rpFull').onclick=()=>gerente('Ver o relatório completo',()=>{relFull=true;ev('relatorio','Abriu o relatório completo com a senha do gerente');renderRel()})}
 function renderRel(){
