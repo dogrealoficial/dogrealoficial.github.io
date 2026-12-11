@@ -607,7 +607,7 @@ $('#histBtn').onclick=()=>{renderHist();open('ovA')};
 function renderHist(){
  const h=todayOrders().slice().reverse(),ok=h.filter(o=>!o.cancel);
  $('#mA').innerHTML=`<div class="top"><h2>Pedidos de hoje</h2>${X}</div>
- <div class="tot big" style="margin-top:8px"><span>${ok.length} pedido${ok.length===1?'':'s'}</span><span class="money">${R(ok.reduce((s,o)=>s+o.total,0))}</span></div>
+ ${FUNCS.length&&FN?(()=>{const m=ok.filter(o=>o.func===FN.nome);return`<div class="tot big" style="margin-top:8px"><span>Suas vendas: ${m.length} pedido${m.length===1?'':'s'}</span><span class="money">${R(m.reduce((s,o)=>s+o.total,0))}</span></div>`})():`<div class="tot big" style="margin-top:8px"><span>${ok.length} pedido${ok.length===1?'':'s'}</span><span class="money">${R(ok.reduce((s,o)=>s+o.total,0))}</span></div>`}
  ${h.map(o=>`<div class="it" style="${o.cancel?'opacity:.5':''}"><div class="t"><b>#${pad(o.n)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · CANCELADO':''}</b><small>${hm(o.at)} · ${esc(o.pag)} · ${o.items.map(x=>x.qty+'x '+esc(x.nome)).join(', ')}</small><span class="money">${R(o.total)}</span></div>
  ${o.cancel?'':`<div style="display:flex;flex-direction:column;gap:6px"><button class="btn alt" data-rp="${o.id}">Reimprimir</button><button class="lnk" data-vp="${o.id}">Ver papel</button><button class="lnk" data-cn="${o.id}">Cancelar</button></div>`}</div>`).join('')||'<p class="empty">Nenhum pedido ainda hoje.</p>'}`;
 }
@@ -755,7 +755,21 @@ function archive(){const lim=Date.now()-120*864e5,old=ORD.filter(o=>o.at<lim);if
  Object.values(DIAS).forEach(d=>{delete d.compras;delete d.ret});
  ORD=ORD.filter(o=>o.at>=lim);ls.set('dias',DIAS);sv.ord()}
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
+let relFull=false;addEventListener('hashchange',()=>{if(location.hash!=='#relatorios')relFull=false});
+function relMine(){const me=FN.nome,os=todayOrders().filter(o=>o.func===me),ok=os.filter(o=>!o.cancel),r=blank();ok.forEach(o=>addTo(r,o,0));
+ const tk=r.n?r.t/r.n:0,prods=Object.entries(r.prods).sort((a,b)=>b[1][0]-a[1][0]);
+ const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),m=Math.max(...e.map(x=>x[1]),1);return e.length?e.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><div class="tr"><i style="width:${v/m*100}%"></i></div><span class="money">${R(v)}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'};
+ $('#rpPg').innerHTML=`<p class="hint">Aqui aparecem só <b>as suas vendas de hoje</b>, ${esc(me)}.</p>
+ <h2>${esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))}</h2>
+ <div class="kpis"><div class="kpi main"><span>Suas vendas hoje</span><b class="money">${R(r.t)}</b></div>
+ <div class="kpi"><span>Pedidos</span><b>${r.n}</b><small style="color:var(--mut)">${os.length-ok.length?(os.length-ok.length)+' cancelado'+(os.length-ok.length>1?'s':''):'nenhum cancelado'}</small></div>
+ <div class="kpi"><span>Ticket médio</span><b class="money">${R(tk)}</b></div></div>
+ <div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${bars(r.pay)}</div>
+ <div class="box"><h3 style="margin-bottom:8px">O que você vendeu</h3>${prods.length?prods.map(([k,v])=>`<div class="tot"><span>${v[0]}x ${esc(k)}</span><span class="money">${R(v[1])}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Nada ainda.</p>'}</div></div>
+ <div class="row" style="margin-top:22px"><button class="btn ghost" id="rpFull">Relatório completo (senha do gerente)</button></div>`;
+ $('#rpFull').onclick=()=>gerente('Ver o relatório completo',()=>{relFull=true;ev('relatorio','Abriu o relatório completo com a senha do gerente');renderRel()})}
 function renderRel(){
+ if(FUNCS.length&&FN&&!relFull)return relMine();
  const {r,g}=collect(rp.p,rp.ref),{r:pr}=collect(rp.p,shift(rp.p,rp.ref,-1));
  const tk=r.n?r.t/r.n:0,ch=pct(r.t,pr.t),nm={dia:'dia anterior',semana:'semana anterior',mes:'mês anterior',ano:'ano anterior'}[rp.p];
  let vals=g.cols.map((_,i)=>r.s[i]||0),labs=g.cols.slice();
