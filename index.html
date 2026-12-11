@@ -332,7 +332,10 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <div class="row" style="margin-top:6px"><label class="btn" style="display:inline-flex;align-items:center;justify-content:center;flex:1">Restaurar de um arquivo<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label></div>
       <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mut)">Outras opções</summary>
       <label class="f">Colar o texto de uma cópia</label><textarea id="impTxt"></textarea>
-      <div class="row"><button class="btn alt" id="imp">Restaurar texto colado</button><button class="btn alt" id="cpy">Copiar só o cardápio</button><button class="btn ghost" id="rst">Voltar ao cardápio original</button></div></details>
+      <div class="row"><button class="btn alt" id="imp">Restaurar texto colado</button><button class="btn alt" id="cpy">Copiar só o cardápio</button><button class="btn ghost" id="rst">Voltar ao cardápio original</button></div>
+      <h3 style="margin:22px 0 4px;font-size:18px">Zerar as vendas deste aparelho</h3>
+      <p style="margin:0;color:var(--mut)">Apaga pedidos, caixas e relatórios <b>deste aparelho</b> (use depois de testes). O cardápio, o estoque e os funcionários continuam. O estoque gasto nas vendas apagadas volta.</p>
+      <div class="row"><button class="btn red" id="zerar">Zerar vendas e caixa</button></div></details>
     </div>
   </div></section>
 </div>
@@ -901,6 +904,12 @@ $('#imp').onclick=()=>restore($('#impTxt').value);
 function restore(txt){let x;try{x=JSON.parse(txt)}catch(e){return toast('Esse arquivo não é uma cópia do Dog Real')}
  if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
  if(x.prods&&x.cats){D=x;sv.menu();renderAdm();toast('Cardápio carregado')}else toast('Esse texto não é uma cópia válida')};
+$('#zerar').onclick=()=>{$('#mB').innerHTML=`<div class="top"><h2>Zerar as vendas?</h2>${X}</div><p>Todos os pedidos, caixas e relatórios deste aparelho serão apagados. Isso não tem volta.</p><label class="f">Para confirmar, digite ZERAR</label><input id="zTxt" autocapitalize="characters"><button class="btn red" id="zGo" style="width:100%;margin-top:14px">Apagar tudo</button>`;open('ovB');
+ $('#zGo').onclick=()=>{if($('#zTxt').value.trim().toUpperCase()!=='ZERAR')return toast('Digite ZERAR para confirmar');const n=ORD.length;
+  ORD.filter(o=>!o.cancel).forEach(o=>moveStock(o,-1));ORD=[];DIAS={};CX=null;CXS=[];MOV=[];cart=[];
+  sv.ord();sv.cx();sv.mov();sv.est();ls.set('dias',DIAS);ls.set('cart',cart);
+  Object.keys(OUT).forEach(k=>{if(!k.startsWith('lojas/'))delete OUT[k]});ls.set('out',OUT);
+  ev('zerou',`Zerou as vendas do aparelho (${n} pedido${n===1?'':'s'} apagado${n===1?'':'s'})`);close('ovB');toast('Vendas zeradas');refresh()}};
 $('#rst').onclick=()=>ask('Voltar o cardápio ao original? Vendas, caixa e estoque não são apagados.','Voltar ao original',()=>{D=clone(DEF);sv.menu();renderAdm();toast('Cardápio original restaurado')},true);
 
 /* ======================= FUNCIONÁRIOS ======================= */
