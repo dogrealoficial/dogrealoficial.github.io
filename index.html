@@ -464,7 +464,7 @@ function renderMenu(){
  $('#menuList').innerHTML=cs.map(c=>`<section class="sec"><h2 id="c-${esc(c.id)}">${esc(c.nome)}</h2>${
    D.prods.filter(p=>p.cat===c.id&&p.ativo).map(p=>`<button class="prod" data-p="${esc(p.id)}"><div class="t"><b>${esc(p.nome)}</b><div class="d">${esc(p.desc)}</div><span class="p money">${R(p.preco)}</span>${p.esc?.length?`<span class="tag">${esc((p.escT||'escolha o queijo').toLowerCase())}</span>`:''}</div><div class="pic">${picOf(p)}</div></button>`).join('')}</section>`).join('')
   +(addsOf('dogs').length?`<section class="sec"><h2 id="c-adds">Adicionais</h2><p style="margin:0;color:var(--mut)">Escolha ao abrir o seu dog.</p><div class="adlist">${addsOf('dogs').map(a=>`<div><span>${esc(a[0])}</span><span class="money">${R(a[1])}</span></div>`).join('')}</div></section>`:'');
- $('#foot').innerHTML=`Dog Real${L.insta?' · '+esc(L.insta):''}${L.end?'<br>'+esc(L.end):''}<br><br><a href="#balcao">Área da loja</a>`;
+ $('#foot').innerHTML=`Dog Real${L.insta?' · '+esc(L.insta):''}${L.end?'<br>'+esc(L.end):''}${isLoja()?'<br><br><a href="#balcao">Voltar para a loja</a>':''}`;
  renderBag();
 }
 $('#catNav').addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(!a)return;e.preventDefault();document.getElementById(a.dataset.go)?.scrollIntoView({behavior:'smooth'})});
@@ -520,8 +520,14 @@ const itemSub=i=>itemLines(i).map(esc).join('<br>');
 const ck=Object.assign({nome:'',pag:'Pix',rec:''},ls.get('ck',{}));
 const cartS=()=>({items:cart,cli:ck.nome,pag:ck.pag});
 $('#bagBtn').onclick=()=>{renderCart();open('ovCart')};
+// aparelho da loja = já tem senha de gerente, funcionários ou painel conectado
+const isLoja=()=>!!(ls.get('gp',null)||ls.get('funcs',[]).length||ls.get('cl',{}).on);
 function renderCart(){
  const tot=sum(cart),dis=cart.length?'':'disabled';
+ if(!isLoja()){$('#mCart').innerHTML=`<div class="top"><h2>Seu pedido</h2>${X}</div>
+  ${cart.length?cart.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-cq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-cq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Sua sacola está vazia.</p>'}
+  <div class="tot big" style="margin-top:16px"><span>Total</span><span class="money">${R(tot)}</span></div>
+  ${cart.length?'<p class="hint" style="margin-top:14px;text-align:center">Mostre esta tela no <b>balcão</b> para fazer o seu pedido.</p>':''}`;return}
  $('#mCart').innerHTML=`<div class="top"><h2>Sacola</h2>${X}</div>
  ${cart.length?cart.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-cq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-cq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">A sacola está vazia.</p>'}
  <label class="f">Nome do cliente ou nº da mesa</label><input data-ck="nome" value="${esc(ck.nome)}" autocomplete="off">
