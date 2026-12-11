@@ -900,14 +900,14 @@ async function shareBackup(c){
  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();markBk(c);toast('Arquivo salvo em Arquivos: envie pelo WhatsApp')}
  catch(e){copyText(data,'Cópia copiada como texto')}}
 function markBk(c){c=c||CXS[0];if(c){c.bk=true;sv.cx()}bkPill()}
-const backup=()=>JSON.stringify({app:'dogreal',v:1,em:Date.now(),menu:D,est:EST,ord:ORD,dias:DIAS,mov:MOV,cx:CX,cxs:CXS,cfg});
+const backup=()=>JSON.stringify({app:'dogreal',v:1,em:Date.now(),funcs:FUNCS,gp:ls.get('gp',null),menu:D,est:EST,ord:ORD,dias:DIAS,mov:MOV,cx:CX,cxs:CXS,cfg});
 $('#cpy').onclick=()=>copyText(JSON.stringify(D),'Cardápio copiado');
 $('#bkCopy').onclick=()=>copyText(backup(),'Cópia copiada: cole no WhatsApp ou e-mail');
 $('#bkShare').onclick=()=>shareBackup(null);
 $('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
 $('#imp').onclick=()=>restore($('#impTxt').value);
 function restore(txt){let x;try{x=JSON.parse(txt)}catch(e){return toast('Esse arquivo não é uma cópia do Dog Real')}
- if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
+ if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);if(x.funcs){FUNCS=x.funcs;ls.set('funcs',FUNCS);FN=null;ls.set('fn',null)}if(x.gp)ls.set('gp',x.gp);toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
  if(x.prods&&x.cats){D=x;sv.menu();renderAdm();toast('Cardápio carregado')}else toast('Esse texto não é uma cópia válida')};
 $('#zerar').onclick=()=>{$('#mB').innerHTML=`<div class="top"><h2>Zerar as vendas?</h2>${X}</div><p>Todos os pedidos, caixas e relatórios deste aparelho serão apagados. Isso não tem volta.</p><label class="f">Para confirmar, digite ZERAR</label><input id="zTxt" autocapitalize="characters"><button class="btn red" id="zGo" style="width:100%;margin-top:14px">Apagar tudo</button>`;open('ovB');
  $('#zGo').onclick=()=>{if($('#zTxt').value.trim().toUpperCase()!=='ZERAR')return toast('Digite ZERAR para confirmar');const n=ORD.length;
