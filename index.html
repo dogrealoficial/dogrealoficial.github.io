@@ -370,10 +370,10 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 {
 /* ======================= CARDÁPIO PADRÃO ======================= */
 const BASE='Pão, queijo, molho, cenoura, ervilha, milho, banana, batata palha, ovo de codorna, ketchup, maionese';
-const QJ=['Queijo cheddar','Cream cheese'];
+const QJ=['Queijo cheddar','Cream cheese','Sem cheddar e sem cream cheese'];
 const DEF={
  loja:{nome:'Dog Real',slogan:'Cachorro-quente de rei',whats:'',horario:'',end:'',insta:'',taxa:0},
- v:2,
+ v:3,
  cats:[{id:'dogs',nome:'Hot dogs'},{id:'combos',nome:'Combo'},{id:'porcoes',nome:'Porções'},{id:'bebidas',nome:'Bebidas'}],
  adds:{dogs:[['Salsicha',2],['Frango',5],['Bacon',5],['Calabresa',5],['Queijo',3],['Cheddar',5],['Cream cheese',5],['Ovo de codorna',1],['Maionese',1]],porcoes:[],bebidas:[]},
  prods:[
@@ -422,6 +422,7 @@ if((D.v||1)<DEF.v){
  DEF.prods.forEach(p=>{if(!D.prods.find(x=>x.id===p.id))D.prods.push(clone(p))});
  Object.keys(DEF.adds).forEach(k=>{if(!D.adds[k])D.adds[k]=clone(DEF.adds[k])});
  DEF_EST.forEach(e=>{if(!EST.find(x=>x.id===e.id))EST.push(clone(e))});
+ D.prods.forEach(p=>{if(p.esc?.includes('Queijo cheddar')&&p.esc.includes('Cream cheese')&&!p.esc.includes(QJ[2]))p.esc.push(QJ[2])});
  D.v=DEF.v;sv.menu();sv.est();
 }
 
