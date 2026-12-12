@@ -321,6 +321,13 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <div class="row"><input id="fuN" placeholder="Nome do funcionário" style="flex:2 1 200px"><input id="fuP" inputmode="numeric" maxlength="4" placeholder="Senha (4 números)" style="flex:1 1 150px"><button class="btn" id="fuAdd" style="flex:none">Cadastrar</button></div>
     </div>
     </div>
+    <h2>Gerentes</h2>
+    <div class="box">
+      <p style="margin-top:0">Ao tocar em <b>Entrar como gerente</b>, a pessoa escolhe o nome dela aqui e digita a <b>senha do gerente</b> (a mesma para todos). Assim fica registrado quem entrou e quem autorizou cada coisa.</p>
+      <div id="gerList"></div>
+      <div class="row"><input id="gerN" placeholder="Nome do gerente" style="flex:2 1 200px"><button class="btn" id="gerAdd" style="flex:none">Adicionar</button></div>
+    </div>
+    </div>
     <div data-ap="apar" hidden>
     <h2 style="margin-top:4px">Painel do dono</h2>
     <div class="box" id="clBox"></div>
@@ -967,14 +974,14 @@ async function shareBackup(c){
  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();markBk(c);toast('Arquivo salvo em Arquivos: envie pelo WhatsApp')}
  catch(e){copyText(data,'Cópia copiada como texto')}}
 function markBk(c){c=c||CXS[0];if(c){c.bk=true;sv.cx()}bkPill()}
-const backup=()=>JSON.stringify({app:'dogreal',v:1,em:Date.now(),funcs:FUNCS,gp:ls.get('gp',null),menu:D,est:EST,ord:ORD,dias:DIAS,mov:MOV,cx:CX,cxs:CXS,cfg});
+const backup=()=>JSON.stringify({app:'dogreal',v:1,em:Date.now(),funcs:FUNCS,gers:GERS,gp:ls.get('gp',null),menu:D,est:EST,ord:ORD,dias:DIAS,mov:MOV,cx:CX,cxs:CXS,cfg});
 $('#cpy').onclick=()=>copyText(JSON.stringify(D),'Cardápio copiado');
 $('#bkCopy').onclick=()=>copyText(backup(),'Cópia copiada: cole no WhatsApp ou e-mail');
 $('#bkShare').onclick=()=>shareBackup(null);
 $('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
 $('#imp').onclick=()=>restore($('#impTxt').value);
 function restore(txt){let x;try{x=JSON.parse(txt)}catch(e){return toast('Esse arquivo não é uma cópia do Dog Real')}
- if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);if(x.funcs){FUNCS=x.funcs;ls.set('funcs',FUNCS);FN=null;ls.set('fn',null);pushCfg()}if(x.gp)ls.set('gp',x.gp);toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
+ if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);if(x.funcs){FUNCS=x.funcs;ls.set('funcs',FUNCS);FN=null;ls.set('fn',null);pushCfg()}if(x.gp)ls.set('gp',x.gp);if(Array.isArray(x.gers)){GERS=x.gers;ls.set('gers',GERS);pushCfg()}toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
  if(x.prods&&x.cats){D=x;sv.menu();renderAdm();toast('Cardápio carregado')}else toast('Esse texto não é uma cópia válida')};
 $('#zerar').onclick=()=>{$('#mB').innerHTML=`<div class="top"><h2>Zerar as vendas?</h2>${X}</div><p>Todos os pedidos, caixas e relatórios deste aparelho serão apagados. Isso não tem volta.</p><label class="f">Para confirmar, digite ZERAR</label><input id="zTxt" autocapitalize="characters"><button class="btn red" id="zGo" style="width:100%;margin-top:14px">Apagar tudo</button>`;open('ovB');
  $('#zGo').onclick=()=>{if($('#zTxt').value.trim().toUpperCase()!=='ZERAR')return toast('Digite ZERAR para confirmar');const n=ORD.length;
@@ -992,7 +999,7 @@ const isG=()=>!!FN&&FN.id==='gerente';
 const who=()=>FN?FN.nome:(CX&&CX.op)||'';
 const itemsTxt=it=>it.map(x=>x.qty+'x '+x.nome).join(', ');
 function needFn(){if(FUNCS.length&&!FN){pickFn(()=>toast('Pronto, '+FN.nome+'. Agora é só finalizar.'));return true}return false}
-function fnPill(){const b=$('#fnPill');b.style.display=FUNCS.length?'inline-flex':'none';b.innerHTML=FN?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>${esc(FN.nome)}`:'Quem está no caixa?';b.style.background=FN?'':'#fec919';b.style.color=FN?'':'#3a0000'}
+function fnPill(){const b=$('#fnPill');b.style.display=FUNCS.length?'inline-flex':'none';b.innerHTML=FN?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>${esc(FN.nome)}${FN.id==='gerente'&&FN.nome!=='Gerente'?' · gerente':''}`:'Quem está no caixa?';b.style.background=FN?'':'#fec919';b.style.color=FN?'':'#3a0000'}
 $('#fnPill').onclick=()=>ask(`Sair e trocar de funcionário? ${FN?FN.nome+' vai sair.':''}`,'Trocar',lockNow);
 /* troca de turno: quando outra pessoa entra com o caixa aberto no nome de alguém */
 /* caixa esquecido aberto (mais de 12 horas): pede para fechar antes de começar */
@@ -1046,8 +1053,8 @@ function lockDraw(f){const L=$('#lockScr');L.hidden=false;document.querySelector
  if(!f){$('#lockIn').innerHTML=`<h2>Quem vai usar o caixa?</h2><p style="text-align:center;color:var(--mut);margin:6px 0 0">Toque no seu nome</p><div class="fgrid">${FUNCS.map(x=>`<button data-lf="${esc(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
   <button class="btn ghost" id="lkGer" style="width:100%;margin-top:16px">Entrar como gerente</button>
   <p style="text-align:center;margin:14px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;
-  $('#lkGer').onclick=()=>gerente('Entrar como gerente',()=>{FN={id:'gerente',nome:'Gerente'};ls.set('fn',FN);gAct=Date.now();
-   ev('login','Gerente entrou (tudo liberado)');syncLoja();fnPill();$('#lockScr').hidden=true;toast('Modo gerente: tudo liberado até você sair');route();velhoAsk()},true);return}
+  $('#lkGer').onclick=()=>gerente('Entrar como gerente',()=>{FN={id:'gerente',nome:gWho||'Gerente'};ls.set('fn',FN);gAct=Date.now();
+   ev('login',`${FN.nome} entrou como gerente (tudo liberado)`);syncLoja();fnPill();$('#lockScr').hidden=true;toast('Modo gerente: tudo liberado até você sair');route();velhoAsk()},true);return}
  let pin='',busy=false;const draw=()=>{$('#lpins').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pin.length?'on':''}"></i>`).join('')};
  $('#lockIn').innerHTML=`<h2>${esc(f.nome)}</h2><p style="text-align:center;margin:8px 0 0">Digite a sua senha</p><div class="pins" id="lpins"></div>
  <div class="pinpad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-lk="${k}">${k}</button>`).join('')}</div>
@@ -1083,6 +1090,11 @@ function pinAsk(f,then){let pin='';
    else{pin='';setTimeout(draw,150);toast('Senha errada');ev('pinErrado',`Senha errada ao tentar entrar como ${f.nome}`)}}};
 }
 function renderFu(){$('#fuList').innerHTML=FUNCS.map(f=>`<div class="fu"><b>${esc(f.nome)}</b><span style="color:var(--mut)">senha ••••</span><button class="lnk" data-fpin="${esc(f.id)}">Trocar senha</button><button class="lnk" data-fdel="${esc(f.id)}">Remover</button></div>`).join('')||'<p style="color:var(--mut)">Nenhum funcionário cadastrado. Sem cadastro, o caixa funciona sem senha.</p>'}
+function renderGer(){$('#gerList').innerHTML=GERS.map((n,i)=>`<div class="fu"><b>${esc(n)}</b><span style="color:var(--mut)">gerente</span><button class="lnk" data-gdel="${i}">Remover</button></div>`).join('')||'<p style="color:var(--mut)">Nenhum nome. O botão de gerente pede só a senha.</p>'}
+$('#gerAdd').onclick=()=>{const n=$('#gerN').value.trim();if(!n)return toast('Digite o nome');if(GERS.some(x=>x.toLowerCase()===n.toLowerCase()))return toast('Esse nome já está na lista');
+ GERS.push(n);ls.set('gers',GERS);pushCfg();$('#gerN').value='';renderGer();ev('func',`Adicionou o gerente ${n}`);toast(n+' adicionado')};
+$('#gerList').addEventListener('click',e=>{const d=e.target.closest('[data-gdel]');if(!d)return;const n=GERS[+d.dataset.gdel];
+ ask(`Tirar ${n} da lista de gerentes?`,'Tirar',()=>{GERS=GERS.filter(x=>x!==n);ls.set('gers',GERS);pushCfg();renderGer();ev('func',`Tirou ${n} da lista de gerentes`)},true)});
 $('#fuAdd').onclick=()=>{const n=$('#fuN').value.trim(),pn=$('#fuP').value.trim();if(!n)return toast('Digite o nome');if(!/^\d{4}$/.test(pn))return toast('A senha precisa ter 4 números');
  if(FUNCS.some(f=>f.nome.toLowerCase()===n.toLowerCase()))return toast('Já existe alguém com esse nome');
  FUNCS.push({id:'f'+Date.now().toString(36),nome:n,pin:pn});ls.set('funcs',FUNCS);pushCfg();$('#fuN').value=$('#fuP').value='';renderFu();fnPill();ev('func',`Cadastrou o funcionário ${n}`);syncLoja();toast(n+' cadastrado')};
@@ -1182,13 +1194,14 @@ async function lojaSign(c,email,pass){if(/^\d{6}$/.test(pass)){try{return await 
  return c.F.signInWithEmailAndPassword(c.auth,email,pass)}
 let cfgAt=ls.get('cfgAt',0),pcT;
 function pushCfg(){if(!CL.on)return;cfgAt=Date.now();ls.set('cfgAt',cfgAt);clearTimeout(pcT);
- pcT=setTimeout(()=>put('config','loja',{funcs:FUNCS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),2000)}
+ pcT=setTimeout(()=>put('config','loja',{funcs:FUNCS,gers:GERS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),2000)}
 {const m=sv.menu;sv.menu=()=>{const ok=m();pushCfg();return ok}}
 /* estoque guardado na nuvem: volta sozinho ao liberar um aparelho novo */
 let peT;function pushEst(){if(!CL.on)return;clearTimeout(peT);peT=setTimeout(()=>{put('config','estoque',{estJ:JSON.stringify(EST),at:Date.now(),dev:DEV});ls.set('estUp',1)},4000)}
 {const m=sv.est;sv.est=()=>{const ok=m();pushEst();return ok}}
 function cfgApply(d){if(!d||!(d.at>cfgAt))return false;
  if(Array.isArray(d.funcs)){FUNCS=d.funcs;ls.set('funcs',FUNCS);if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id)){FN=null;ls.set('fn',null)}}
+ if(Array.isArray(d.gers)){GERS=d.gers;ls.set('gers',GERS)}
  if(d.gp){ls.set('gp',d.gp)}if(d.menuJ){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D)}}catch(e){}}
  if(d.ligado&&d.gp)CL.gpLink=d.gp.h,ls.set('cl',CL);cfgAt=d.at;ls.set('cfgAt',cfgAt);return true}
 let cfgOn=false;
@@ -1335,11 +1348,15 @@ $('#pnPg').addEventListener('click',e=>{
 setInterval(()=>{if(location.hash==='#painel'&&PN.u)pnRender()},60000);
 
 /* ======================= SENHA DO GERENTE ======================= */
-let gUnlock=0,gPass=false;
+let gUnlock=0,gPass=false,gWho='';
+let GERS=ls.get('gers',null)||['Ozeias','Mikael'];   // nomes dos gerentes (a senha é a mesma)
+function gerPick(motivo,cb){
+ $('#mF').innerHTML=`<div class="top"><h2>Qual gerente?</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${esc(motivo)}</p><div class="fgrid">${GERS.map((n,i)=>`<button data-gw="${i}">${esc(n)}</button>`).join('')}</div>`;open('ovF');
+ $('#mF').onclick=e=>{const b=e.target.closest('[data-gw]');if(!b)return;$('#mF').onclick=null;cb(GERS[+b.dataset.gw])}}
 const gOk=()=>isG()||Date.now()-gUnlock<5*60000;
 /* modo gerente: sai sozinho depois de 10 minutos sem tocar na tela */
 let gAct=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{gAct=Date.now()},true));
-setInterval(()=>{if(isG()&&Date.now()-gAct>10*60000){ev('saiu','Gerente saiu (10 minutos sem uso)');FN=null;ls.set('fn',null);fnPill();syncLoja();route();toast('Modo gerente fechado por falta de uso')}},20000);
+setInterval(()=>{if(isG()&&Date.now()-gAct>10*60000){ev('saiu',`${FN.nome} (gerente) saiu: 10 minutos sem uso`);FN=null;ls.set('fn',null);fnPill();syncLoja();route();toast('Modo gerente fechado por falta de uso')}},20000);
 async function hashPin(pin,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dogreal:'+salt+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function pinPad(title,sub,len,cb,extra){let pin='',busy=false;
  $('#mF').innerHTML=`<div class="top"><h2>${esc(title)}</h2>${X}</div>${sub?`<p style="text-align:center;margin:10px 0 0">${esc(sub)}</p>`:''}<div class="pins" id="pins"></div>
@@ -1348,13 +1365,14 @@ function pinPad(title,sub,len,cb,extra){let pin='',busy=false;
  $('#mF').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||busy)return;const k=b.dataset.k;
   if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<len)pin+=k;draw();
   if(pin.length===len){busy=true;const p=pin;pin='';const keep=await cb(p);busy=false;if(keep!==true&&$('#pins'))setTimeout(draw,150)}}}
-function gerente(motivo,then,sess){
+function gerente(motivo,then,sess,who){
  if(isG()&&!/^Ligar/.test(motivo)){gUnlock=Date.now();return then()}
  if(sess&&gOk()){gUnlock=Date.now();return then()}
  const gp=ls.get('gp',null);if(!gp)return gCreate(then,sess);
+ if(GERS.length&&who===undefined&&!(sess&&gOk()))return gerPick(motivo,n=>gerente(motivo,then,sess,n));
  const lk=ls.get('gLock',0);if(lk>Date.now())return toast(`Senha bloqueada por erros. Tente em ${Math.ceil((lk-Date.now())/60000)} min.`);
- pinPad('Senha do gerente',motivo,6,async pin=>{
-  if(await hashPin(pin,gp.s)===gp.h){ls.set('gTry',0);if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');then(pin);if(sess)gLink(pin);return true}
+ pinPad('Senha do gerente',who?who+' · '+motivo:motivo,6,async pin=>{
+  if(await hashPin(pin,gp.s)===gp.h){ls.set('gTry',0);gWho=who||'';if(who&&motivo!=='Entrar como gerente')ev('autorizou',`${who} (gerente) autorizou: ${motivo}`);if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');then(pin);if(sess)gLink(pin);return true}
   const n=ls.get('gTry',0)+1;ls.set('gTry',n);ev('gerErrado',`Senha de gerente errada ao tentar: ${motivo}`);
   if(n>=5){ls.set('gTry',0);ls.set('gLock',Date.now()+5*60000);close('ovF');toast('5 erros: senha bloqueada por 5 minutos');ev('gerErrado','Senha de gerente bloqueada por 5 erros seguidos')}
   else toast(`Senha errada (${5-n} tentativa${5-n>1?'s':''} restante${5-n>1?'s':''})`)},
@@ -1390,7 +1408,7 @@ function admView(){
   $('#admLock').innerHTML=`<div class="box" style="text-align:center;padding:34px 16px;max-width:520px;margin:20px auto"><h2 style="margin:0 0 8px">Configurar está trancado</h2><p style="color:var(--mut);margin:0 0 16px">Preços, produtos, funcionários e o painel só mudam com a <b>senha do gerente</b>.</p><button class="btn gold" id="admUn" style="min-height:56px;padding:0 40px;font-size:18px">Destrancar</button></div>`;
   $('#admUn').onclick=()=>gerente('Entrar em Configurar',admView,true);
   if(!$('#ovF').classList.contains('on'))gerente('Entrar em Configurar',admView,true);return}
- $('#admLock').style.display='none';$('#admMain').style.display='';if(!FUNCS.length&&ADT==='cardapio')ADT='func';renderAdm();renderFu();renderCl();admTab()}
+ $('#admLock').style.display='none';$('#admMain').style.display='';if(!FUNCS.length&&ADT==='cardapio')ADT='func';renderAdm();renderFu();renderGer();renderCl();admTab()}
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,()=>{if(location.hash==='#admin'&&gOk())gUnlock=Date.now()},true));
 addEventListener('hashchange',()=>{if(location.hash!=='#admin')gUnlock=0});
 setInterval(()=>{if(location.hash==='#admin'&&!gOk()&&$('#admMain').style.display!=='none'){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));admView()}},15000);
