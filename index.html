@@ -978,7 +978,15 @@ function needFn(){if(FUNCS.length&&!FN){pickFn(()=>toast('Pronto, '+FN.nome+'. A
 function fnPill(){const b=$('#fnPill');b.style.display=FUNCS.length?'inline-flex':'none';b.innerHTML=FN?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>${esc(FN.nome)}`:'Quem está no caixa?';b.style.background=FN?'':'#fec919';b.style.color=FN?'':'#3a0000'}
 $('#fnPill').onclick=()=>ask(`Sair e trocar de funcionário? ${FN?FN.nome+' vai sair.':''}`,'Trocar',lockNow);
 /* troca de turno: quando outra pessoa entra com o caixa aberto no nome de alguém */
-function turnoAsk(){if(!CX||!FN||isG()||!CX.op||CX.op===FN.nome)return;const ant=CX.op;
+/* caixa esquecido aberto (mais de 12 horas): pede para fechar antes de começar */
+function velhoAsk(){if(!CX||Date.now()-CX.aberto<12*3600000)return false;const r=cxRes(CX);
+ $('#mB').innerHTML=`<h2 style="font-size:24px;font-weight:800">O caixa anterior ainda está aberto</h2>
+ <p style="margin:8px 0 0">Foi aberto <b>${new Date(CX.aberto).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'numeric'})} às ${hm(CX.aberto)}</b>${CX.op?' por <b>'+esc(CX.op)+'</b>':''}, com ${R(CX.troco)} de troco, e ninguém fechou.</p>
+ <p class="hint" style="margin-top:12px">Feche esse caixa primeiro (contando a gaveta). Depois é só abrir o caixa de hoje com o troco que tem agora.</p>
+ <div class="tot"><span>Vendas nesse caixa</span><b class="money">${R(r.total)}</b></div>
+ <button class="btn gold" id="vlGo" style="width:100%;margin-top:14px;min-height:56px;font-size:18px">Fechar o caixa anterior agora</button>`;open('ovB');
+ $('#vlGo').onclick=()=>{close('ovB');const go=()=>setTimeout(()=>{const b=$('#cxClose');if(b)b.click()},80);if(location.hash==='#caixa'){route();go()}else{location.hash='#caixa';go()}};return true}
+function turnoAsk(){if(velhoAsk())return;if(!CX||!FN||isG()||!CX.op||CX.op===FN.nome)return;const ant=CX.op;
  $('#mB').innerHTML=`<h2 style="font-size:24px;font-weight:800">O caixa está no nome de ${esc(ant)}</h2>
  <p style="margin:8px 0 0">Você vai só cobrir rapidinho ou vai assumir o turno?</p>
  <button class="btn gold" id="tnCob" style="width:100%;margin-top:16px;min-height:62px;text-align:left"><b style="font-size:18px">Só vou cobrir rapidinho</b><br><span style="font-weight:500">Não precisa contar. O caixa continua o de ${esc(ant)}, mas as vendas saem no seu nome.</span></button>
@@ -1010,7 +1018,7 @@ function lockDraw(f){const L=$('#lockScr');L.hidden=false;document.querySelector
   <button class="btn ghost" id="lkGer" style="width:100%;margin-top:16px">Entrar como gerente</button>
   <p style="text-align:center;margin:14px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;
   $('#lkGer').onclick=()=>gerente('Entrar como gerente',()=>{FN={id:'gerente',nome:'Gerente'};ls.set('fn',FN);gAct=Date.now();
-   ev('login','Gerente entrou (tudo liberado)');syncLoja();fnPill();$('#lockScr').hidden=true;toast('Modo gerente: tudo liberado até você sair');route()},true);return}
+   ev('login','Gerente entrou (tudo liberado)');syncLoja();fnPill();$('#lockScr').hidden=true;toast('Modo gerente: tudo liberado até você sair');route();velhoAsk()},true);return}
  let pin='',busy=false;const draw=()=>{$('#lpins').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pin.length?'on':''}"></i>`).join('')};
  $('#lockIn').innerHTML=`<h2>${esc(f.nome)}</h2><p style="text-align:center;margin:8px 0 0">Digite a sua senha</p><div class="pins" id="lpins"></div>
  <div class="pinpad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-lk="${k}">${k}</button>`).join('')}</div>
