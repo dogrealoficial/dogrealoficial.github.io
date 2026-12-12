@@ -306,25 +306,23 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
   <!-- CONFIGURAR -->
   <section class="sv" id="s-admin"><div class="pg" id="admLock" style="display:none"></div><div class="pg" id="admMain">
-    <p class="hint">Aqui você muda preços, produtos e adicionais. Tudo fica salvo <b>neste aparelho</b>. Para o cardápio dos clientes mudar também, toque em <b>Copiar cardápio</b> lá embaixo e mande o texto para atualizar o link.</p>
-    <h2>Loja</h2>
-    <div class="box fg">
-      <div><label class="f">Frase do topo do cardápio</label><input data-l="slogan"></div>
-      <div><label class="f">Horário</label><input data-l="horario"></div>
-      <div><label class="f">Endereço</label><input data-l="end"></div>
-      <div><label class="f">Instagram</label><input data-l="insta" placeholder="@dogreal"></div>
-    </div>
+    <div class="seg pntab" id="admTabs"><button data-at="cardapio" class="on">Cardápio</button><button data-at="func">Funcionários</button><button data-at="apar">Aparelho</button><button data-at="loja">Loja e segurança</button></div>
+    <div data-ap="cardapio">
+    <p class="hint">Aqui você muda preços, produtos e adicionais. Com o painel ligado, a mudança vai sozinha para os <b>outros aparelhos da loja</b>. Para o cardápio dos clientes mudar também, toque em <b>Copiar cardápio</b> lá embaixo e mande o texto para atualizar o link.</p>
     <h2>Produtos e preços</h2>
     <p style="margin:0 0 6px;color:var(--mut)">Desmarque <b>à venda</b> quando um produto acabar. Em <b>Ficha</b> você diz o que cada produto gasta do estoque.</p>
     <div id="admProds"></div>
     <div class="row"><input id="newCat" placeholder="Nome da nova categoria" style="flex:1 1 220px"><button class="btn alt" id="addCat" style="flex:none">Criar categoria</button></div>
-    <h2>Funcionários</h2>
+    </div>
+    <div data-ap="func" hidden>
     <div class="box">
       <p style="margin-top:0">Cada funcionário entra no caixa com o <b>nome e uma senha de 4 números</b>. Tudo o que ele fizer fica registrado no nome dele e aparece no <b>Painel do dono</b>.</p>
       <div id="fuList"></div>
       <div class="row"><input id="fuN" placeholder="Nome do funcionário" style="flex:2 1 200px"><input id="fuP" inputmode="numeric" maxlength="4" placeholder="Senha (4 números)" style="flex:1 1 150px"><button class="btn" id="fuAdd" style="flex:none">Cadastrar</button></div>
     </div>
-    <h2>Painel do dono</h2>
+    </div>
+    <div data-ap="apar" hidden>
+    <h2 style="margin-top:4px">Painel do dono</h2>
     <div class="box" id="clBox"></div>
     <h2>Impressora</h2>
     <div class="box fg">
@@ -333,6 +331,15 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <div><label class="f">Preços no papel da cozinha</label><select id="cfgPrices"><option value="1">Mostrar</option><option value="0">Esconder</option></select></div>
     </div>
     <div class="row"><button class="btn gold" id="vwPr">Ver como sai o pedido no papel</button><button class="btn alt" id="testPr">Imprimir página de teste</button></div>
+    </div>
+    <div data-ap="loja" hidden>
+    <h2 style="margin-top:4px">Loja</h2>
+    <div class="box fg">
+      <div><label class="f">Frase do topo do cardápio</label><input data-l="slogan"></div>
+      <div><label class="f">Horário</label><input data-l="horario"></div>
+      <div><label class="f">Endereço</label><input data-l="end"></div>
+      <div><label class="f">Instagram</label><input data-l="insta" placeholder="@dogreal"></div>
+    </div>
     <h2>Cópia de segurança</h2>
     <div class="box">
       <p style="margin-top:0">Todo dia, ao <b>fechar o caixa</b>, o sistema gera um <b>arquivo de segurança</b> com tudo (vendas, caixa, estoque e cardápio) para você mandar no WhatsApp. Cada arquivo tem o histórico completo: <b>guarde sempre o último</b>. Se o aparelho quebrar ou perder os dados, é só restaurar com ele.</p>
@@ -345,6 +352,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <h3 style="margin:22px 0 4px;font-size:18px">Zerar as vendas deste aparelho</h3>
       <p style="margin:0;color:var(--mut)">Apaga pedidos, caixas e relatórios <b>deste aparelho</b> (use depois de testes). O cardápio, o estoque e os funcionários continuam. O estoque gasto nas vendas apagadas volta.</p>
       <div class="row"><button class="btn red" id="zerar">Zerar vendas e caixa</button></div></details>
+    </div>
     </div>
   </div></section>
 </div>
@@ -1371,12 +1379,15 @@ function guard(sel,motivo){document.addEventListener('click',e=>{const t=e.targe
 guard('#mA [data-cn]','Cancelar pedido');
 guard('#stPg [data-aj]','Ajustar o estoque');guard('#stPg [data-ed]','Editar item do estoque');guard('#stPg #nwGo','Cadastrar item no estoque');
 guard('#zerar','Zerar as vendas');guard('#clOff','Desligar o painel');
+let ADT='cardapio';
+$('#admTabs').onclick=e=>{const b=e.target.closest('[data-at]');if(!b)return;ADT=b.dataset.at;admTab()};
+function admTab(){document.querySelectorAll('#admTabs [data-at]').forEach(x=>x.classList.toggle('on',x.dataset.at===ADT));document.querySelectorAll('#admMain [data-ap]').forEach(x=>x.hidden=x.dataset.ap!==ADT);$('#s-admin').scrollTop=0}
 function admView(){
  if(!gOk()){$('#admMain').style.display='none';$('#admLock').style.display='';
   $('#admLock').innerHTML=`<div class="box" style="text-align:center;padding:34px 16px;max-width:520px;margin:20px auto"><h2 style="margin:0 0 8px">Configurar está trancado</h2><p style="color:var(--mut);margin:0 0 16px">Preços, produtos, funcionários e o painel só mudam com a <b>senha do gerente</b>.</p><button class="btn gold" id="admUn" style="min-height:56px;padding:0 40px;font-size:18px">Destrancar</button></div>`;
   $('#admUn').onclick=()=>gerente('Entrar em Configurar',admView,true);
   if(!$('#ovF').classList.contains('on'))gerente('Entrar em Configurar',admView,true);return}
- $('#admLock').style.display='none';$('#admMain').style.display='';renderAdm();renderFu();renderCl()}
+ $('#admLock').style.display='none';$('#admMain').style.display='';if(!FUNCS.length&&ADT==='cardapio')ADT='func';renderAdm();renderFu();renderCl();admTab()}
 ['pointerdown','input','keydown'].forEach(t=>document.addEventListener(t,()=>{if(location.hash==='#admin'&&gOk())gUnlock=Date.now()},true));
 addEventListener('hashchange',()=>{if(location.hash!=='#admin')gUnlock=0});
 setInterval(()=>{if(location.hash==='#admin'&&!gOk()&&$('#admMain').style.display!=='none'){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));admView()}},15000);
