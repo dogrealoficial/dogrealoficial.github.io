@@ -219,6 +219,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tl time{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
 .tl.bad span{color:var(--bad)}.tl small{grid-column:2/-1;color:var(--mut);font-size:13px}
 .who{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;background:var(--soft);color:var(--ink);margin-right:6px}
+.pntab{margin:16px 0 14px}
+.pntab button{font-weight:700;background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.pntab button.on{background:var(--wine);border-color:var(--wine);color:#fff}
 .fchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .fchips button{min-height:40px;border:2px solid var(--line);background:var(--card);border-radius:99px;padding:4px 14px;font-weight:600}
 .fchips button.on{background:var(--wine);border-color:var(--wine);color:#fff}
@@ -1194,7 +1197,7 @@ function liberar(){
   catch(e){toast(e.code==='auth/network-request-failed'||e.message==='fb'?'Precisa de internet para liberar o aparelho':e.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Senha errada, ou a senha do gerente ainda não foi ligada no aparelho principal')}})}
 
 /* ======================= PAINEL DO DONO ======================= */
-const PN={p:'dia',ref:new Date(),un:[],ped:[],evs:[],cxs:[],cxa:[],lojas:[],res:[],fu:'',ok:false,err:''};
+const PN={tab:'res',p:'dia',ref:new Date(),un:[],ped:[],evs:[],cxs:[],cxa:[],lojas:[],res:[],fu:'',ok:false,err:''};
 function pnStop(){PN.un.forEach(f=>f());PN.un=[]}
 async function painel(){
  $('#pnPg').innerHTML='<p class="empty">Carregando o painel…</p>';let c;
@@ -1238,35 +1241,40 @@ function pnRender(){if(location.hash!=='#painel'||!PN.u)return;
  ${perNav(PN.p,PN.ref,today?'Hoje · '+g.lab:g.lab,'pn')}</div>${PN.p==='per'?`<p style="margin:-4px 0 12px;font-weight:700">${esc(g.lab)}</p>`:''}`;
  if(PN.err)h+=`<div class="closed" style="margin:0 0 14px"><span>${PN.err==='permission-denied'?'Esta conta não tem acesso aos dados. Confira as regras do cofre no Firebase.':'Sem conexão com o cofre agora. Os números voltam sozinhos quando a internet voltar.'}</span></div>`;
  // lojas agora
- if(PN.p==='dia'&&PN.lojas.length)h+=`<div class="box" style="margin-bottom:14px">${PN.lojas.slice().sort((a,b)=>b.at-a.at).filter((l,i)=>i===0||Date.now()-l.at<3*864e5).map(l=>{const cx=PN.cxa.find(c=>c.dev===l.dev);const on=Date.now()-l.at<12*60000;
+ const LJ=PN.lojas.slice().sort((a,b)=>(!!PN.cxa.find(c=>c.dev===b.dev))-(!!PN.cxa.find(c=>c.dev===a.dev))||b.at-a.at).filter((l,i)=>i===0||Date.now()-l.at<3*864e5),LJv=PN.allDev?LJ:LJ.filter((l,i)=>i===0||PN.cxa.find(c=>c.dev===l.dev));
+ if(PN.p==='dia'&&PN.lojas.length)h+=`<div class="box" style="margin-bottom:14px">${LJv.map(l=>{const cx=PN.cxa.find(c=>c.dev===l.dev);const on=Date.now()-l.at<12*60000;
   return`<div class="lj"><i class="dot ${on?'ok':''}"></i><b style="font-size:17px">${esc(l.nome)}</b><span style="color:var(--mut)">visto ${ago(l.at)}</span>
-  <span style="margin-left:auto">${cx?`Caixa <b class="up">aberto</b> desde ${hm(cx.aberto)} · <span class="who">${esc(l.func||cx.op||'?')}</span>`:'<b class="down">Caixa fechado</b>'}</span>${l.pend?`<span class="badge low">${l.pend} esperando internet</span>`:''}</div>`}).join('')}</div>`;
- h+=`<div class="kpis"><div class="kpi main"><span>Faturamento</span><b class="money">${R(r.t)}</b><small>${today?'atualiza sozinho':''}</small></div>
+  <span style="margin-left:auto">${cx?`Caixa <b class="up">aberto</b> desde ${hm(cx.aberto)} · <span class="who">${esc(l.func||cx.op||'?')}</span>`:'<b class="down">Caixa fechado</b>'}</span>${l.pend?`<span class="badge low">${l.pend} esperando internet</span>`:''}</div>`}).join('')}${LJ.length>LJv.length||PN.allDev&&LJ.length>1?`<button class="lnk" data-alld style="margin-top:6px">${PN.allDev?'Mostrar menos':'Ver todos os aparelhos ('+LJ.length+')'}</button>`:''}</div>`;
+ const S={res:'',passo:'',ped:'',cx:'',est:''};
+ S.res+=`<div class="kpis"><div class="kpi main"><span>Faturamento</span><b class="money">${R(r.t)}</b><small>${today?'atualiza sozinho':''}</small></div>
  <div class="kpi"><span>Pedidos</span><b>${r.n}</b><small class="${r.canc?'down':''}" style="${r.canc?'':'color:var(--mut)'}">${r.canc?r.canc+' cancelado'+(r.canc>1?'s':''):'nenhum cancelado'}</small></div>
  <div class="kpi"><span>Ticket médio</span><b class="money">${R(tk)}</b></div>
  ${PN.p!=='dia'?`<div class="kpi"><span>Compras de estoque</span><b class="money">${R(r.compras)}</b></div>`:`<div class="kpi"><span>Dinheiro</span><b class="money">${R(r.pay.Dinheiro||0)}</b><small style="color:var(--mut)">Pix ${R(r.pay.Pix||0)} · Cartão ${R(r.pay['Cartão']||0)}</small></div>`}</div>`;
- h+=`<h2>Por funcionário</h2><div class="box" style="overflow-x:auto">${fus.length?`<table><thead><tr><th>Funcionário</th><th class="n">Pedidos</th><th class="n">Vendas</th>${PN.p==='dia'?'<th class="n">Cancelou</th>':''}</tr></thead><tbody>${fus.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td class="n">${v.n}</td><td class="n">${R(v.t)}</td>${PN.p==='dia'?`<td class="n ${v.c?'down':''}">${v.c||'–'}</td>`:''}</tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Ninguém vendeu neste período.</p>'}</div>`;
+ S.res+=`<h2 style="margin-top:18px">Por funcionário</h2><div class="box" style="overflow-x:auto">${fus.length?`<table><thead><tr><th>Funcionário</th><th class="n">Pedidos</th><th class="n">Vendas</th>${PN.p==='dia'?'<th class="n">Cancelou</th>':''}</tr></thead><tbody>${fus.map(([k,v])=>`<tr><td><b>${esc(k)}</b></td><td class="n">${v.n}</td><td class="n">${R(v.t)}</td>${PN.p==='dia'?`<td class="n ${v.c?'down':''}">${v.c||'–'}</td>`:''}</tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Ninguém vendeu neste período.</p>'}</div>`;
  if(PN.p==='dia'){
   const evs=PN.evs.slice().sort((a,b)=>b.at-a.at),names=[...new Set(evs.map(e=>e.func).filter(Boolean))],shown=PN.fu?evs.filter(e=>e.func===PN.fu):evs;
-  h+=`<h2>Passo a passo</h2>${names.length>1?`<div class="fchips"><button data-fu="" class="${PN.fu?'':'on'}">Todos</button>${names.map(n=>`<button data-fu="${esc(n)}" class="${PN.fu===n?'on':''}">${esc(n)}</button>`).join('')}</div>`:''}
+  S.passo+=``+`${names.length>1?`<div class="fchips"><button data-fu="" class="${PN.fu?'':'on'}">Todos</button>${names.map(n=>`<button data-fu="${esc(n)}" class="${PN.fu===n?'on':''}">${esc(n)}</button>`).join('')}</div>`:''}
   <div class="box" style="max-height:520px;overflow:auto">${shown.map(e=>`<div class="tl ${EVBAD.includes(e.tipo)?'bad':''}"><time>${hm(e.at)}</time><span>${e.func?`<span class="who">${esc(e.func)}</span>`:''}${esc(e.txt)}</span><b class="money">${e.val!=null&&e.tipo!=='fechar'?R(e.val):''}</b>${PN.lojas.length>1?`<small>${esc(e.loja)}</small>`:''}</div>`).join('')||'<p style="color:var(--mut);margin:0">Nada registrado neste dia.</p>'}</div>`;
   const ped=PN.ped.slice().sort((a,b)=>b.at-a.at);
-  h+=`<h2>Pedidos (${ped.length})</h2><div class="box">${ped.map(o=>`<div class="it" data-po="${esc(o.dev+'_'+o.id)}" role="button" tabindex="0" style="cursor:pointer;${o.cancel?'opacity:.55':''}"><div class="t"><b>#${pad(o.n)} · ${hm(o.at)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · <span class="down">CANCELADO</span>':''}</b><small>${o.func?`<span class="who">${esc(o.func)}</span>`:''}${esc(o.pag)} · ${esc(itemsTxt(o.items))}</small></div><b class="money">${R(o.total)}</b></div>`).join('')||'<p style="color:var(--mut);margin:0">Nenhum pedido.</p>'}</div>`;
+  S.ped+=``+`<div class="box">${ped.map(o=>`<div class="it" data-po="${esc(o.dev+'_'+o.id)}" role="button" tabindex="0" style="cursor:pointer;${o.cancel?'opacity:.55':''}"><div class="t"><b>#${pad(o.n)} · ${hm(o.at)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · <span class="down">CANCELADO</span>':''}</b><small>${o.func?`<span class="who">${esc(o.func)}</span>`:''}${esc(o.pag)} · ${esc(itemsTxt(o.items))}</small></div><b class="money">${R(o.total)}</b></div>`).join('')||'<p style="color:var(--mut);margin:0">Nenhum pedido.</p>'}</div>`;
   const cxs=PN.cxs.slice().sort((a,b)=>a.aberto-b.aberto);
-  h+=`<h2>Caixas do dia</h2><div class="box" style="overflow-x:auto">${cxs.length?`<table><thead><tr><th>Aberto</th><th>Por</th><th class="n">Troco</th><th class="n">Vendas</th><th>Fechado</th><th class="n">Conferência</th></tr></thead><tbody>${cxs.map(c=>`<tr><td>${hm(c.aberto)}</td><td>${esc(c.op||'–')}</td><td class="n">${R(c.troco)}</td><td class="n">${c.res?R(c.res.total):'–'}</td><td>${c.fechado?hm(c.fechado)+(c.fechPor?' · '+esc(c.fechPor):''):'<b class="up">aberto</b>'}</td><td class="n ${c.fechado&&Math.abs(c.dif)>=.01?(c.dif<0?'down':'up'):''}">${c.fechado?(Math.abs(c.dif)<.01?'certinho':(c.dif<0?'faltou ':'sobrou ')+R(Math.abs(c.dif))):''}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Nenhum caixa aberto neste dia.</p>'}</div>`}
- else h+=`<h2>Vendas por ${g.u}</h2><div class="box">${r.t?`<div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>`;
- h+=`<div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${hb(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">Mais vendidos</h3>${prods.length?prods.map(([k,v])=>`<div class="tot"><span>${v[0]}x ${esc(k)}</span><span class="money">${R(v[1])}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'}</div></div>`;
- if(PN.lojas.length){h+=`<h2>Estoque agora</h2><p style="margin:-4px 0 10px;color:var(--mut)">Mude daqui e o aparelho da loja recebe sozinho.</p>`;
+  S.cx+=``+`<div class="box" style="overflow-x:auto">${cxs.length?`<table><thead><tr><th>Aberto</th><th>Por</th><th class="n">Troco</th><th class="n">Vendas</th><th>Fechado</th><th class="n">Conferência</th></tr></thead><tbody>${cxs.map(c=>`<tr><td>${hm(c.aberto)}</td><td>${esc(c.op||'–')}</td><td class="n">${R(c.troco)}</td><td class="n">${c.res?R(c.res.total):'–'}</td><td>${c.fechado?hm(c.fechado)+(c.fechPor?' · '+esc(c.fechPor):''):'<b class="up">aberto</b>'}</td><td class="n ${c.fechado&&Math.abs(c.dif)>=.01?(c.dif<0?'down':'up'):''}">${c.fechado?(Math.abs(c.dif)<.01?'certinho':(c.dif<0?'faltou ':'sobrou ')+R(Math.abs(c.dif))):''}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Nenhum caixa aberto neste dia.</p>'}</div>`}
+ else S.res+=`<h2>Vendas por ${g.u}</h2><div class="box">${r.t?`<div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>`;
+ S.res+=`<div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${hb(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">Mais vendidos</h3>${prods.length?prods.map(([k,v])=>`<div class="tot"><span>${v[0]}x ${esc(k)}</span><span class="money">${R(v[1])}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'}</div></div>`;
+ if(PN.lojas.length){S.est+=`<p style="margin:0 0 10px;color:var(--mut)">Mude daqui e o aparelho da loja recebe sozinho.</p>`;
   let ls2=PN.lojas.slice().sort((a,b)=>(!!PN.cxa.find(c=>c.dev===b.dev))-(!!PN.cxa.find(c=>c.dev===a.dev))||b.at-a.at);const rec=ls2.filter(l=>Date.now()-l.at<3*864e5);if(rec.length)ls2=rec;if(!ls2.find(l=>l.dev===PN.ld))PN.ld=ls2[0].dev;
-  if(ls2.length>1)h+=`<div class="fchips">${ls2.map(l=>`<button data-ld="${esc(l.dev)}" class="${PN.ld===l.dev?'on':''}">${esc(l.nome||'Aparelho')}</button>`).join('')}</div>`;
+  if(ls2.length>1)S.est+=`<div class="fchips">${ls2.map(l=>`<button data-ld="${esc(l.dev)}" class="${PN.ld===l.dev?'on':''}">${esc(l.nome||'Aparelho')}</button>`).join('')}</div>`;
   ls2.filter(l=>l.dev===PN.ld).forEach(l=>{const es=(l.est||[]).slice().sort((a,b)=>(a.qtd>a.min)-(b.qtd>b.min));
-   h+=`<div class="box" style="margin-bottom:12px">${ls2.length>1?`<p style="margin:0 0 6px;color:var(--mut)">Estoque do aparelho <b>${esc(l.nome)}</b> · visto ${ago(l.at)}</p>`:''}${es.map(e=>{const pend=(PN.cmd||[]).filter(c=>c.dev===l.dev&&c.item===e.id).length;
+   S.est+=`<div class="box" style="margin-bottom:12px">${ls2.length>1?`<p style="margin:0 0 6px;color:var(--mut)">Estoque do aparelho <b>${esc(l.nome)}</b> · visto ${ago(l.at)}</p>`:''}${es.map(e=>{const pend=(PN.cmd||[]).filter(c=>c.dev===l.dev&&c.item===e.id).length;
     return`<div class="st"><div><b>${esc(e.nome)}</b>${e.qtd<=0?'<span class="badge zero">acabou</span>':e.qtd<=e.min?'<span class="badge low">repor</span>':''}<small>mínimo ${fq(e.min)} ${esc(e.un)}${pend?' · <b style="color:var(--gold2)">aguardando a loja receber</b>':''}</small></div>
     <div class="q ${e.qtd<=e.min?'low':''}">${fq(e.qtd)} <small style="display:inline;font-size:15px;font-weight:600">${esc(e.un)}</small></div>
     <div class="acts"><button class="btn gold" data-se="${esc(l.dev)}|${esc(e.id)}">+ Entrada</button><button class="btn alt" data-sa="${esc(l.dev)}|${esc(e.id)}">Ajustar</button></div></div>`}).join('')}
    <div class="row"><button class="btn ghost" data-sn="${esc(l.dev)}">+ Cadastrar item novo</button></div>${(PN.cmd||[]).some(c=>c.dev===l.dev&&c.op==='novo')?'<p style="color:var(--gold2);font-weight:700;margin:8px 0 0">Item novo aguardando a loja receber</p>':''}</div>`})}
  const funcs=[...new Set(PN.lojas.flatMap(l=>l.funcs||[]))];
- if(funcs.length)h+=`<h2>Funcionários cadastrados</h2><div class="box"><p style="margin:0">${funcs.map(n=>`<span class="who" style="font-size:15px;padding:4px 12px;margin:3px">${esc(n)}</span>`).join('')}</p></div>`;
+ if(funcs.length)S.res+=`<h2>Funcionários cadastrados</h2><div class="box"><p style="margin:0">${funcs.map(n=>`<span class="who" style="font-size:15px;padding:4px 12px;margin:3px">${esc(n)}</span>`).join('')}</p></div>`;
+ const T=[['res','Resumo'],['passo','Passo a passo'],['ped',`Pedidos (${PN.ped.length})`],['cx','Caixas'],['est','Estoque']].filter(([k])=>S[k]);
+ if(!S[PN.tab])PN.tab='res';
+ h+=`<div class="seg pntab">${T.map(([k,l])=>`<button data-pt="${k}" class="${PN.tab===k?'on':''}">${l}</button>`).join('')}</div>`+S[PN.tab];
  const keep=$('#pnPg .box[style*="max-height"]')?.scrollTop;$('#pnPg').innerHTML=h;if(keep){const b=$('#pnPg .box[style*="max-height"]');if(b)b.scrollTop=keep}}
 $('#pnPg').addEventListener('change',e=>{if(/^pn[AB]$/.test(e.target.id)){const r=perRead('pn');if(r){PN.ref=r;pnSub()}}});
 async function pnCmd(dev,d){const {F,db}=apps.painel,id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -1289,6 +1297,8 @@ $('#pnPg').addEventListener('click',e=>{
  const np=e.target.closest('[data-np]');if(np){PN.p=np.dataset.np;PN.ref=PN.p==='per'?perDef():new Date();return pnSub()}
  const ns=e.target.closest('[data-ns]');if(ns){PN.ref=shift(PN.p,PN.ref,+ns.dataset.ns);return pnSub()}
  const fu=e.target.closest('[data-fu]');if(fu){PN.fu=fu.dataset.fu;return pnRender()}
+ if(e.target.closest('[data-alld]')){PN.allDev=!PN.allDev;return pnRender()}
+ const pt=e.target.closest('[data-pt]');if(pt){PN.tab=pt.dataset.pt;return pnRender()}
  const ld=e.target.closest('[data-ld]');if(ld){PN.ld=ld.dataset.ld;return pnRender()}
  const po=e.target.closest('[data-po]');if(po){const o=PN.ped.find(x=>x.dev+'_'+x.id===po.dataset.po);if(!o)return;
   $('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${new Date(o.at).toLocaleString('pt-BR')} · ${esc(o.loja||'')}${o.func?' · atendido por <b>'+esc(o.func)+'</b>':''}</p>
