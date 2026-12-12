@@ -1013,7 +1013,19 @@ function turnoAsk(){if(velhoAsk())return;if(!CX||!FN||isG()||!CX.op||CX.op===FN.
 /* tela de entrada: toda vez que o sistema abre, o funcionário escolhe o nome e digita a senha */
 const lockOn=()=>{const h=location.hash.slice(1);if(!(h in VIEWS))return false;if(h==='admin'&&gOk())return false;return FUNCS.length?!FN:h!=='admin'};
 function lockNow(){if(FN)ev('saiu',`${FN.nome} saiu do caixa`);FN=null;ls.set('fn',null);fnPill();syncLoja();route()}
+/* nome do aparelho: obrigatório, para o dono saber de quem é cada um */
+const semNome=()=>CL.on&&(!CL.nome||/^Aparelho [A-Z0-9]{4}$/.test(CL.nome)||CL.nome==='Balcão');
+const MODS=['iPad','iPhone','Samsung','Motorola','Xiaomi','Outro'];
+function nomeForm(el,done){let mod=(CL.nome||'').split(' · ')[0];if(!MODS.includes(mod))mod='';const dono0=(CL.nome||'').includes(' · ')?CL.nome.split(' · ').slice(1).join(' · '):'';
+ el.innerHTML=`<h2>De quem é este aparelho?</h2><p style="text-align:center;margin:6px 0 0;color:var(--mut)">Assim o dono sabe, no painel, qual aparelho é de quem.</p>
+ <label class="f">Qual aparelho é este?</label><div class="fchips" id="nmMod">${MODS.map(m=>`<button data-md="${m}" class="${mod===m?'on':''}">${m}</button>`).join('')}</div>
+ <label class="f">De quem é (ou onde fica)?</label><input id="nmQ" placeholder="Ex.: Micael, Oséias, Loja" value="${esc(dono0)}" autocomplete="off">
+ <button class="btn gold" id="nmGo" style="width:100%;margin-top:16px;min-height:56px;font-size:18px">Salvar</button>`;
+ el.querySelector('#nmMod').onclick=e=>{const b=e.target.closest('[data-md]');if(!b)return;mod=b.dataset.md;el.querySelectorAll('[data-md]').forEach(x=>x.classList.toggle('on',x===b))};
+ el.querySelector('#nmGo').onclick=()=>{const q=el.querySelector('#nmQ').value.trim();if(!mod)return toast('Toque em qual aparelho é este');if(q.length<2)return toast('Escreva de quem é o aparelho');
+  const old=CL.nome;CL.nome=(mod+' · '+q).slice(0,40);ls.set('cl',CL);syncLoja();ev('aparelho',`Aparelho “${old}” agora se chama “${CL.nome}”`);toast('Nome salvo: '+CL.nome);done()}}
 function lockDraw(f){const L=$('#lockScr');L.hidden=false;document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));
+ if(FUNCS.length&&!f&&semNome())return nomeForm($('#lockIn'),()=>lockDraw());
  if(!FUNCS.length){$('#lockIn').innerHTML=`<h2>Aparelho não liberado</h2><p style="text-align:center;margin:10px 0 0">Para usar o caixa neste aparelho, o dono ou gerente libera <b>uma vez</b> com a senha do gerente. Precisa de internet.</p>
   <p class="hint" style="margin-top:14px">Se você abriu o link <b>dentro de outro aplicativo</b> (WhatsApp, Claude, Instagram), copie o link e abra no <b>Safari</b> ou no <b>Bluefy</b>, onde a loja já foi configurada.</p>
   <button class="btn gold" id="lkLib" style="width:100%;min-height:58px;font-size:18px">Liberar este aparelho (senha do gerente)</button>
@@ -1131,6 +1143,7 @@ function renderCl(){const b=$('#clBox');if(!b)return;
   ${clU?'':`<label class="f">Senha da conta ${esc(CL.email)}${CL.gpLink?' (é a senha do gerente)':''}</label><input id="clP" type="password" autocomplete="off"><button class="btn gold" id="clRe" style="width:100%;margin-top:10px">Entrar de novo</button>`}
   <div class="tot" style="align-items:center;margin-top:6px"><span>Liberar aparelhos novos com a senha do gerente</span><b class="${CL.gpLink&&CL.gpLink===ls.get('gp',{}).h?'up':'down'}">${CL.gpLink&&CL.gpLink===ls.get('gp',{}).h?'Ligado':'Não ligado'}</b></div>
   <button class="btn ${CL.gpLink&&CL.gpLink===ls.get('gp',{}).h?'ghost':'gold'}" id="clLink" style="width:100%;margin-top:8px">${CL.gpLink&&CL.gpLink===ls.get('gp',{}).h?'Ligar de novo':'Ligar agora'}</button>
+  <button class="btn alt" id="clNome" style="width:100%;margin-top:8px">Trocar o nome do aparelho</button>
   <div class="row"><button class="btn alt" id="clSeed">Enviar tudo de novo</button><button class="btn ghost" id="clOff">Desligar o envio</button></div>`}
  else b.innerHTML=`<p style="margin-top:0">Conecte este aparelho ao cofre para você acompanhar <b>de qualquer lugar</b>, no celular, as vendas, o caixa e o passo a passo de cada funcionário. Faça isso <b>uma vez só</b> em cada aparelho da loja.</p>
   <div class="fg"><div><label class="f">E-mail da loja</label><input id="clE" value="loja@dogreal.app" autocomplete="off"></div><div><label class="f">Senha da loja</label><input id="clP" type="password" autocomplete="off"></div><div><label class="f">Nome deste aparelho</label><input id="clN" value="${esc(CL.nome)}" placeholder="Ex.: iPad do balcão"></div></div>
@@ -1144,6 +1157,7 @@ $('#clBox').addEventListener('click',async e=>{const id=e.target.id;
    if(first){ev('conectou',`Aparelho “${CL.nome}” conectado ao painel`);clSeed()}flush();toast('Conectado ao painel');renderCl();clPill()}
   catch(err){toast(AUTHERR[err.code]||'Não conectou: '+(err.code||err.message));e.target.disabled=false;e.target.textContent=id==='clGo'?'Conectar ao painel':'Entrar de novo'}}
  if(id==='clSeed'){clSeed();toast('Enviando tudo de novo')}
+ if(id==='clNome'){$('#mB').innerHTML=`<div class="top"><span></span>${X}</div><div id="nmBox"></div>`;open('ovB');return nomeForm($('#nmBox'),()=>{close('ovB');renderCl()})}
  if(id==='clLink')gerente('Ligar a senha do gerente',pin=>gLink(pin,true));
  if(id==='clOff')ask('Desligar o envio para o painel? Você deixa de acompanhar este aparelho de longe.','Desligar',async()=>{ev('desconectou',`Aparelho “${CL.nome}” desligado do painel`);await new Promise(r=>setTimeout(r,800));
   CL.on=false;ls.set('cl',CL);try{const c=await fbApp('loja');await c.F.signOut(c.auth)}catch(e){}clU=null;renderCl();clPill()},true);
