@@ -804,7 +804,7 @@ function relMine(){const me=FN.nome,os=todayOrders().filter(o=>o.func===me),ok=o
  <div class="row" style="margin-top:22px"><button class="btn ghost" id="rpFull">Relatório completo (senha do gerente)</button></div>`;
  $('#rpFull').onclick=()=>gerente('Ver o relatório completo',()=>{relFull=true;ev('relatorio','Abriu o relatório completo com a senha do gerente');renderRel()})}
 function renderRel(){
- if(FUNCS.length&&FN&&!relFull)return relMine();
+ if(FUNCS.length&&FN&&FN.id!=='gerente'&&!relFull)return relMine();
  const {r,g}=collect(rp.p,rp.ref),{r:pr}=collect(rp.p,shift(rp.p,rp.ref,-1));
  const tk=r.n?r.t/r.n:0,ch=pct(r.t,pr.t),nm={dia:'dia anterior',semana:'semana anterior',mes:'mês anterior',ano:'ano anterior',per:'período anterior do mesmo tamanho'}[rp.p];
  let vals=g.cols.map((_,i)=>r.s[i]||0),labs=g.cols.slice();
@@ -970,14 +970,15 @@ $('#rst').onclick=()=>ask('Voltar o cardápio ao original? Vendas, caixa e estoq
 /* ======================= FUNCIONÁRIOS ======================= */
 let FUNCS=ls.get('funcs',[]);      // [{id,nome,pin}]
 let FN=ls.get('fn',null);          // funcionário que está no caixa agora
-if(FN&&!FUNCS.find(f=>f.id===FN.id))FN=null;
+if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id))FN=null;
+const isG=()=>!!FN&&FN.id==='gerente';
 const who=()=>FN?FN.nome:(CX&&CX.op)||'';
 const itemsTxt=it=>it.map(x=>x.qty+'x '+x.nome).join(', ');
 function needFn(){if(FUNCS.length&&!FN){pickFn(()=>toast('Pronto, '+FN.nome+'. Agora é só finalizar.'));return true}return false}
 function fnPill(){const b=$('#fnPill');b.style.display=FUNCS.length?'inline-flex':'none';b.innerHTML=FN?`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>${esc(FN.nome)}`:'Quem está no caixa?';b.style.background=FN?'':'#fec919';b.style.color=FN?'':'#3a0000'}
 $('#fnPill').onclick=()=>ask(`Sair e trocar de funcionário? ${FN?FN.nome+' vai sair.':''}`,'Trocar',lockNow);
 /* troca de turno: quando outra pessoa entra com o caixa aberto no nome de alguém */
-function turnoAsk(){if(!CX||!FN||!CX.op||CX.op===FN.nome)return;const ant=CX.op;
+function turnoAsk(){if(!CX||!FN||isG()||!CX.op||CX.op===FN.nome)return;const ant=CX.op;
  $('#mB').innerHTML=`<h2 style="font-size:24px;font-weight:800">O caixa está no nome de ${esc(ant)}</h2>
  <p style="margin:8px 0 0">Você vai só cobrir rapidinho ou vai assumir o turno?</p>
  <button class="btn gold" id="tnCob" style="width:100%;margin-top:16px;min-height:62px;text-align:left"><b style="font-size:18px">Só vou cobrir rapidinho</b><br><span style="font-weight:500">Não precisa contar. O caixa continua o de ${esc(ant)}, mas as vendas saem no seu nome.</span></button>
@@ -1006,9 +1007,10 @@ function lockDraw(f){const L=$('#lockScr');L.hidden=false;document.querySelector
   <p style="text-align:center;margin:18px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;
   $('#lkLib').onclick=liberar;$('#lkSetup').onclick=()=>gerente('Configurar este aparelho',()=>{$('#lockScr').hidden=true;location.hash='#admin';if(location.hash==='#admin')route()},true);return}
  if(!f){$('#lockIn').innerHTML=`<h2>Quem vai usar o caixa?</h2><p style="text-align:center;color:var(--mut);margin:6px 0 0">Toque no seu nome</p><div class="fgrid">${FUNCS.map(x=>`<button data-lf="${esc(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
-  <button class="btn ghost" id="lkGer" style="width:100%;margin-top:16px">Gerente: abrir Configurar</button>
+  <button class="btn ghost" id="lkGer" style="width:100%;margin-top:16px">Entrar como gerente</button>
   <p style="text-align:center;margin:14px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;
-  $('#lkGer').onclick=()=>gerente('Abrir Configurar',()=>{$('#lockScr').hidden=true;if(location.hash==='#admin')route();else location.hash='#admin'},true);return}
+  $('#lkGer').onclick=()=>gerente('Entrar como gerente',()=>{FN={id:'gerente',nome:'Gerente'};ls.set('fn',FN);gAct=Date.now();
+   ev('login','Gerente entrou (tudo liberado)');syncLoja();fnPill();$('#lockScr').hidden=true;toast('Modo gerente: tudo liberado até você sair');route()},true);return}
  let pin='',busy=false;const draw=()=>{$('#lpins').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pin.length?'on':''}"></i>`).join('')};
  $('#lockIn').innerHTML=`<h2>${esc(f.nome)}</h2><p style="text-align:center;margin:8px 0 0">Digite a sua senha</p><div class="pins" id="lpins"></div>
  <div class="pinpad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-lk="${k}">${k}</button>`).join('')}</div>
@@ -1144,7 +1146,7 @@ function pushCfg(){if(!CL.on)return;cfgAt=Date.now();ls.set('cfgAt',cfgAt);clear
  pcT=setTimeout(()=>put('config','loja',{funcs:FUNCS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),2000)}
 {const m=sv.menu;sv.menu=()=>{const ok=m();pushCfg();return ok}}
 function cfgApply(d){if(!d||!(d.at>cfgAt))return false;
- if(Array.isArray(d.funcs)){FUNCS=d.funcs;ls.set('funcs',FUNCS);if(FN&&!FUNCS.find(f=>f.id===FN.id)){FN=null;ls.set('fn',null)}}
+ if(Array.isArray(d.funcs)){FUNCS=d.funcs;ls.set('funcs',FUNCS);if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id)){FN=null;ls.set('fn',null)}}
  if(d.gp){ls.set('gp',d.gp)}if(d.menuJ){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D)}}catch(e){}}
  if(d.ligado&&d.gp)CL.gpLink=d.gp.h,ls.set('cl',CL);cfgAt=d.at;ls.set('cfgAt',cfgAt);return true}
 let cfgOn=false;
@@ -1282,7 +1284,10 @@ setInterval(()=>{if(location.hash==='#painel'&&PN.u)pnRender()},60000);
 
 /* ======================= SENHA DO GERENTE ======================= */
 let gUnlock=0,gPass=false;
-const gOk=()=>Date.now()-gUnlock<5*60000;
+const gOk=()=>isG()||Date.now()-gUnlock<5*60000;
+/* modo gerente: sai sozinho depois de 10 minutos sem tocar na tela */
+let gAct=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{gAct=Date.now()},true));
+setInterval(()=>{if(isG()&&Date.now()-gAct>10*60000){ev('saiu','Gerente saiu (10 minutos sem uso)');FN=null;ls.set('fn',null);fnPill();syncLoja();route();toast('Modo gerente fechado por falta de uso')}},20000);
 async function hashPin(pin,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dogreal:'+salt+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function pinPad(title,sub,len,cb,extra){let pin='',busy=false;
  $('#mF').innerHTML=`<div class="top"><h2>${esc(title)}</h2>${X}</div>${sub?`<p style="text-align:center;margin:10px 0 0">${esc(sub)}</p>`:''}<div class="pins" id="pins"></div>
@@ -1292,6 +1297,7 @@ function pinPad(title,sub,len,cb,extra){let pin='',busy=false;
   if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<len)pin+=k;draw();
   if(pin.length===len){busy=true;const p=pin;pin='';const keep=await cb(p);busy=false;if(keep!==true&&$('#pins'))setTimeout(draw,150)}}}
 function gerente(motivo,then,sess){
+ if(isG()&&!/^Ligar/.test(motivo)){gUnlock=Date.now();return then()}
  if(sess&&gOk()){gUnlock=Date.now();return then()}
  const gp=ls.get('gp',null);if(!gp)return gCreate(then,sess);
  const lk=ls.get('gLock',0);if(lk>Date.now())return toast(`Senha bloqueada por erros. Tente em ${Math.ceil((lk-Date.now())/60000)} min.`);
