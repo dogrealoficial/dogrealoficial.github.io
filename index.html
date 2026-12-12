@@ -704,10 +704,13 @@ function sendModal(c){
  <div class="tot big" style="margin-top:12px"><span>Vendas</span><span class="money">${R(r.total)}</span></div>
  <div class="tot"><span>Pedidos</span><b>${r.n}</b></div>
  <div class="tot"><span>Conferência do dinheiro</span><b class="${Math.abs(d)<.01?'up':d<0?'down':'up'}">${Math.abs(d)<.01?'Certinho':(d<0?'Faltou ':'Sobrou ')+R(Math.abs(d))}</b></div>
- <p class="hint" style="margin-top:14px">Agora gere o <b>arquivo de segurança do dia</b>. Na tela que abrir, escolha o <b>WhatsApp</b> e o contato. Sem internet, o WhatsApp envia quando ela voltar.</p>
+ ${CL.on?`<p class="hint" style="margin-top:14px">✅ Tudo fica salvo sozinho no painel do dono. Não precisa enviar arquivo.</p>
+ <button class="btn gold" id="smOk" style="width:100%;min-height:58px;font-size:18px">Pronto</button>
+ <button class="btn alt" id="smTxt" style="width:100%;margin-top:8px">Copiar resumo do dia (texto)</button>
+ <button class="lnk" id="smBk" style="width:100%;margin-top:8px">Enviar arquivo de segurança (opcional)</button>`:`<p class="hint" style="margin-top:14px">Agora gere o <b>arquivo de segurança do dia</b>. Na tela que abrir, escolha o <b>WhatsApp</b> e o contato. Sem internet, o WhatsApp envia quando ela voltar.</p>
  <button class="btn gold" id="smBk" style="width:100%;min-height:58px;font-size:18px">Enviar arquivo de segurança</button>
- <button class="btn alt" id="smTxt" style="width:100%;margin-top:8px">Copiar resumo do dia (texto)</button>`;
- open('ovB');$('#smBk').onclick=()=>shareBackup(c);$('#smTxt').onclick=()=>copyText(dayReport(c),'Resumo copiado: cole no WhatsApp');
+ <button class="btn alt" id="smTxt" style="width:100%;margin-top:8px">Copiar resumo do dia (texto)</button>`}`;
+ open('ovB');if($('#smOk'))$('#smOk').onclick=()=>close('ovB');$('#smBk').onclick=()=>shareBackup(c);$('#smTxt').onclick=()=>copyText(dayReport(c),'Resumo copiado: cole no WhatsApp');
 }
 function dayReport(c){const r=c.res,{r:d}=collect('dia',new Date(c.aberto)),low=EST.filter(e=>e.qtd<=e.min);
  const top=Object.entries(d.prods).sort((a,b)=>b[1][0]-a[1][0]).slice(0,8);
@@ -1087,7 +1090,7 @@ function clPill(){const b=$('#clPill');if(!b)return;if(!CL.on){b.style.display='
  if($('#clBox')&&location.hash==='#admin'&&!$('#clBox').contains(document.activeElement))renderCl()}
 $('#clPill').onclick=()=>location.hash='#admin';
 async function clStart(){if(!CL.on||clL)return;try{const c=await fbApp('loja');if(clL)return;clL=true;
- c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen()}})}catch(e){setTimeout(clStart,30000)}}
+ c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen();if(!ls.get('estUp',0)&&ORD.length)pushEst()}})}catch(e){setTimeout(clStart,30000)}}
 addEventListener('online',()=>{if(!clL)clStart();flush()});
 setInterval(()=>{if(CL.on){if(pend())flush();syncLoja()}},5*60000);
 function ev(tipo,txt,val,fu){if(!CL.on)return;const at=Date.now(),id=DEV+'_'+at.toString(36)+Math.random().toString(36).slice(2,5);
@@ -1153,6 +1156,9 @@ let cfgAt=ls.get('cfgAt',0),pcT;
 function pushCfg(){if(!CL.on)return;cfgAt=Date.now();ls.set('cfgAt',cfgAt);clearTimeout(pcT);
  pcT=setTimeout(()=>put('config','loja',{funcs:FUNCS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),2000)}
 {const m=sv.menu;sv.menu=()=>{const ok=m();pushCfg();return ok}}
+/* estoque guardado na nuvem: volta sozinho ao liberar um aparelho novo */
+let peT;function pushEst(){if(!CL.on)return;clearTimeout(peT);peT=setTimeout(()=>{put('config','estoque',{estJ:JSON.stringify(EST),at:Date.now(),dev:DEV});ls.set('estUp',1)},4000)}
+{const m=sv.est;sv.est=()=>{const ok=m();pushEst();return ok}}
 function cfgApply(d){if(!d||!(d.at>cfgAt))return false;
  if(Array.isArray(d.funcs)){FUNCS=d.funcs;ls.set('funcs',FUNCS);if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id)){FN=null;ls.set('fn',null)}}
  if(d.gp){ls.set('gp',d.gp)}if(d.menuJ){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D)}}catch(e){}}
@@ -1183,7 +1189,7 @@ function liberar(){
   try{const c=await fbApp('loja');await c.F.signInWithEmailAndPassword(c.auth,'loja@dogreal.app',lojaPw(pin));
    const s=await c.F.getDoc(c.F.doc(c.db,'config','loja'));const d=s.data();
    if(!d||!d.funcs||!d.funcs.length){toast('O cofre ainda não tem funcionários. Configure primeiro o aparelho principal.');return}
-   cfgAt=0;cfgApply(d);CL.on=true;CL.email='loja@dogreal.app';CL.err='';CL.nome=CL.nome&&CL.nome!=='Balcão'?CL.nome:'Aparelho '+DEV.slice(-4).toUpperCase();ls.set('cl',CL);clU=c.auth.currentUser;
+   cfgAt=0;cfgApply(d);try{const e=(await c.F.getDoc(c.F.doc(c.db,'config','estoque'))).data();const v=e&&JSON.parse(e.estJ);if(v&&typeof v==='object'){EST=v;ls.set('est',EST);ls.set('estUp',1)}}catch(err){}CL.on=true;CL.email='loja@dogreal.app';CL.err='';CL.nome=CL.nome&&CL.nome!=='Balcão'?CL.nome:'Aparelho '+DEV.slice(-4).toUpperCase();ls.set('cl',CL);clU=c.auth.currentUser;
    $('#mF').onclick=null;close('ovF');clStart();ev('conectou',`Aparelho “${CL.nome}” liberado com a senha do gerente`);syncLoja();toast('Aparelho liberado');route();return true}
   catch(e){toast(e.code==='auth/network-request-failed'||e.message==='fb'?'Precisa de internet para liberar o aparelho':e.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Senha errada, ou a senha do gerente ainda não foi ligada no aparelho principal')}})}
 
@@ -1362,7 +1368,7 @@ function route(){const h=location.hash.slice(1),loja=h in VIEWS,pn=h==='painel';
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===h));
  cxPill();prUI();bkPill();fnPill();clPill();VIEWS[h]();$('#s-'+h).scrollTop=0}
 function refresh(){const h=location.hash.slice(1);cxPill();if(h in VIEWS)VIEWS[h]();if($('#ovCart').classList.contains('on'))renderCart()}
-function bkPill(){const c=CXS[0];$('#bkPill').style.display=c&&!c.bk?'inline-flex':'none';$('#bkPill').textContent='Enviar arquivo de '+(c&&dkey(c.aberto)===dkey(Date.now())?'hoje':'ontem')}
+function bkPill(){const c=CXS[0];$('#bkPill').style.display=c&&!c.bk&&!CL.on?'inline-flex':'none';$('#bkPill').textContent='Enviar arquivo de '+(c&&dkey(c.aberto)===dkey(Date.now())?'hoje':'ontem')}
 $('#bkPill').onclick=()=>sendModal(CXS[0]);
 addEventListener('hashchange',route);
 clStart();
