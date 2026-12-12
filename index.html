@@ -1238,7 +1238,7 @@ function pnRender(){if(location.hash!=='#painel'||!PN.u)return;
  ${perNav(PN.p,PN.ref,today?'Hoje · '+g.lab:g.lab,'pn')}</div>${PN.p==='per'?`<p style="margin:-4px 0 12px;font-weight:700">${esc(g.lab)}</p>`:''}`;
  if(PN.err)h+=`<div class="closed" style="margin:0 0 14px"><span>${PN.err==='permission-denied'?'Esta conta não tem acesso aos dados. Confira as regras do cofre no Firebase.':'Sem conexão com o cofre agora. Os números voltam sozinhos quando a internet voltar.'}</span></div>`;
  // lojas agora
- if(PN.p==='dia'&&PN.lojas.length)h+=`<div class="box" style="margin-bottom:14px">${PN.lojas.sort((a,b)=>b.at-a.at).map(l=>{const cx=PN.cxa.find(c=>c.dev===l.dev);const on=Date.now()-l.at<12*60000;
+ if(PN.p==='dia'&&PN.lojas.length)h+=`<div class="box" style="margin-bottom:14px">${PN.lojas.slice().sort((a,b)=>b.at-a.at).filter((l,i)=>i===0||Date.now()-l.at<3*864e5).map(l=>{const cx=PN.cxa.find(c=>c.dev===l.dev);const on=Date.now()-l.at<12*60000;
   return`<div class="lj"><i class="dot ${on?'ok':''}"></i><b style="font-size:17px">${esc(l.nome)}</b><span style="color:var(--mut)">visto ${ago(l.at)}</span>
   <span style="margin-left:auto">${cx?`Caixa <b class="up">aberto</b> desde ${hm(cx.aberto)} · <span class="who">${esc(l.func||cx.op||'?')}</span>`:'<b class="down">Caixa fechado</b>'}</span>${l.pend?`<span class="badge low">${l.pend} esperando internet</span>`:''}</div>`}).join('')}</div>`;
  h+=`<div class="kpis"><div class="kpi main"><span>Faturamento</span><b class="money">${R(r.t)}</b><small>${today?'atualiza sozinho':''}</small></div>
@@ -1257,8 +1257,10 @@ function pnRender(){if(location.hash!=='#painel'||!PN.u)return;
  else h+=`<h2>Vendas por ${g.u}</h2><div class="box">${r.t?`<div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>`;
  h+=`<div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${hb(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">Mais vendidos</h3>${prods.length?prods.map(([k,v])=>`<div class="tot"><span>${v[0]}x ${esc(k)}</span><span class="money">${R(v[1])}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'}</div></div>`;
  if(PN.lojas.length){h+=`<h2>Estoque agora</h2><p style="margin:-4px 0 10px;color:var(--mut)">Mude daqui e o aparelho da loja recebe sozinho.</p>`;
-  PN.lojas.forEach(l=>{const es=(l.est||[]).slice().sort((a,b)=>(a.qtd>a.min)-(b.qtd>b.min));
-   h+=`<div class="box" style="margin-bottom:12px">${PN.lojas.length>1?`<h3 style="margin:0 0 6px">${esc(l.nome)}</h3>`:''}${es.map(e=>{const pend=(PN.cmd||[]).filter(c=>c.dev===l.dev&&c.item===e.id).length;
+  let ls2=PN.lojas.slice().sort((a,b)=>(!!PN.cxa.find(c=>c.dev===b.dev))-(!!PN.cxa.find(c=>c.dev===a.dev))||b.at-a.at);const rec=ls2.filter(l=>Date.now()-l.at<3*864e5);if(rec.length)ls2=rec;if(!ls2.find(l=>l.dev===PN.ld))PN.ld=ls2[0].dev;
+  if(ls2.length>1)h+=`<div class="fchips">${ls2.map(l=>`<button data-ld="${esc(l.dev)}" class="${PN.ld===l.dev?'on':''}">${esc(l.nome||'Aparelho')}</button>`).join('')}</div>`;
+  ls2.filter(l=>l.dev===PN.ld).forEach(l=>{const es=(l.est||[]).slice().sort((a,b)=>(a.qtd>a.min)-(b.qtd>b.min));
+   h+=`<div class="box" style="margin-bottom:12px">${ls2.length>1?`<p style="margin:0 0 6px;color:var(--mut)">Estoque do aparelho <b>${esc(l.nome)}</b> · visto ${ago(l.at)}</p>`:''}${es.map(e=>{const pend=(PN.cmd||[]).filter(c=>c.dev===l.dev&&c.item===e.id).length;
     return`<div class="st"><div><b>${esc(e.nome)}</b>${e.qtd<=0?'<span class="badge zero">acabou</span>':e.qtd<=e.min?'<span class="badge low">repor</span>':''}<small>mínimo ${fq(e.min)} ${esc(e.un)}${pend?' · <b style="color:var(--gold2)">aguardando a loja receber</b>':''}</small></div>
     <div class="q ${e.qtd<=e.min?'low':''}">${fq(e.qtd)} <small style="display:inline;font-size:15px;font-weight:600">${esc(e.un)}</small></div>
     <div class="acts"><button class="btn gold" data-se="${esc(l.dev)}|${esc(e.id)}">+ Entrada</button><button class="btn alt" data-sa="${esc(l.dev)}|${esc(e.id)}">Ajustar</button></div></div>`}).join('')}
@@ -1287,6 +1289,7 @@ $('#pnPg').addEventListener('click',e=>{
  const np=e.target.closest('[data-np]');if(np){PN.p=np.dataset.np;PN.ref=PN.p==='per'?perDef():new Date();return pnSub()}
  const ns=e.target.closest('[data-ns]');if(ns){PN.ref=shift(PN.p,PN.ref,+ns.dataset.ns);return pnSub()}
  const fu=e.target.closest('[data-fu]');if(fu){PN.fu=fu.dataset.fu;return pnRender()}
+ const ld=e.target.closest('[data-ld]');if(ld){PN.ld=ld.dataset.ld;return pnRender()}
  const po=e.target.closest('[data-po]');if(po){const o=PN.ped.find(x=>x.dev+'_'+x.id===po.dataset.po);if(!o)return;
   $('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${new Date(o.at).toLocaleString('pt-BR')} · ${esc(o.loja||'')}${o.func?' · atendido por <b>'+esc(o.func)+'</b>':''}</p>
   ${o.cancel?`<div class="closed"><span>Cancelado${o.cancelPor?' por '+esc(o.cancelPor):''}${o.cancelAt?' às '+hm(o.cancelAt):''}</span></div>`:''}
