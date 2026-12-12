@@ -957,7 +957,7 @@ $('#bkShare').onclick=()=>shareBackup(null);
 $('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(String(r.result));r.readAsText(f);e.target.value=''};
 $('#imp').onclick=()=>restore($('#impTxt').value);
 function restore(txt){let x;try{x=JSON.parse(txt)}catch(e){return toast('Esse arquivo não é uma cópia do Dog Real')}
- if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);if(x.funcs){FUNCS=x.funcs;ls.set('funcs',FUNCS);FN=null;ls.set('fn',null)}if(x.gp)ls.set('gp',x.gp);toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
+ if(x.app==='dogreal')return ask(`Restaurar a cópia de ${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}? Os dados atuais deste aparelho serão substituídos por ela.`,'Restaurar',()=>{D=x.menu;EST=x.est;ORD=x.ord;DIAS=x.dias||{};MOV=x.mov||[];CX=x.cx;CXS=x.cxs||[];Object.assign(cfg,x.cfg||{});sv.menu();sv.est();sv.ord();sv.mov();sv.cx();ls.set('dias',DIAS);ls.set('cfg',cfg);if(x.funcs){FUNCS=x.funcs;ls.set('funcs',FUNCS);FN=null;ls.set('fn',null);pushCfg()}if(x.gp)ls.set('gp',x.gp);toast('Dados recuperados');ev('restaurar','Restaurou uma cópia de segurança');clSeed();route()},true);
  if(x.prods&&x.cats){D=x;sv.menu();renderAdm();toast('Cardápio carregado')}else toast('Esse texto não é uma cópia válida')};
 $('#zerar').onclick=()=>{$('#mB').innerHTML=`<div class="top"><h2>Zerar as vendas?</h2>${X}</div><p>Todos os pedidos, caixas e relatórios deste aparelho serão apagados. Isso não tem volta.</p><label class="f">Para confirmar, digite ZERAR</label><input id="zTxt" autocapitalize="characters"><button class="btn red" id="zGo" style="width:100%;margin-top:14px">Apagar tudo</button>`;open('ovB');
  $('#zGo').onclick=()=>{if($('#zTxt').value.trim().toUpperCase()!=='ZERAR')return toast('Digite ZERAR para confirmar');const n=ORD.length;
@@ -996,16 +996,19 @@ function turnoAsk(){if(!CX||!FN||!CX.op||CX.op===FN.nome)return;const ant=CX.op;
    ev('abrir',`${FN.nome} abriu o caixa com ${R(c)} (troca de turno)`,c);
    close('ovB');refresh();toast(`Caixa de ${ant}: ${res}. Caixa aberto no seu nome.`);if(bt.ch)try{await printLines(cxLines(done),1)}catch(err){}}}}
 /* tela de entrada: toda vez que o sistema abre, o funcionário escolhe o nome e digita a senha */
-const lockOn=()=>{const h=location.hash.slice(1);if(!(h in VIEWS))return false;return FUNCS.length?!FN:h!=='admin'};
+const lockOn=()=>{const h=location.hash.slice(1);if(!(h in VIEWS))return false;if(h==='admin'&&gOk())return false;return FUNCS.length?!FN:h!=='admin'};
 function lockNow(){if(FN)ev('saiu',`${FN.nome} saiu do caixa`);FN=null;ls.set('fn',null);fnPill();syncLoja();route()}
 function lockDraw(f){const L=$('#lockScr');L.hidden=false;document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));
- if(!FUNCS.length){$('#lockIn').innerHTML=`<h2>Aparelho não liberado</h2><p style="text-align:center;margin:10px 0 0">Este aparelho ainda não tem funcionários cadastrados, por isso não pode vender.</p>
+ if(!FUNCS.length){$('#lockIn').innerHTML=`<h2>Aparelho não liberado</h2><p style="text-align:center;margin:10px 0 0">Para usar o caixa neste aparelho, o dono ou gerente libera <b>uma vez</b> com a senha do gerente. Precisa de internet.</p>
   <p class="hint" style="margin-top:14px">Se você abriu o link <b>dentro de outro aplicativo</b> (WhatsApp, Claude, Instagram), copie o link e abra no <b>Safari</b> ou no <b>Bluefy</b>, onde a loja já foi configurada.</p>
-  <button class="btn gold" id="lkSetup" style="width:100%;min-height:54px">Sou o dono: configurar este aparelho</button>
+  <button class="btn gold" id="lkLib" style="width:100%;min-height:58px;font-size:18px">Liberar este aparelho (senha do gerente)</button>
+  <button class="btn ghost" id="lkSetup" style="width:100%;margin-top:8px">Primeiro aparelho: configurar do zero</button>
   <p style="text-align:center;margin:18px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;
-  $('#lkSetup').onclick=()=>gerente('Configurar este aparelho',()=>{$('#lockScr').hidden=true;location.hash='#admin';if(location.hash==='#admin')route()},true);return}
+  $('#lkLib').onclick=liberar;$('#lkSetup').onclick=()=>gerente('Configurar este aparelho',()=>{$('#lockScr').hidden=true;location.hash='#admin';if(location.hash==='#admin')route()},true);return}
  if(!f){$('#lockIn').innerHTML=`<h2>Quem vai usar o caixa?</h2><p style="text-align:center;color:var(--mut);margin:6px 0 0">Toque no seu nome</p><div class="fgrid">${FUNCS.map(x=>`<button data-lf="${esc(x.id)}">${esc(x.nome)}</button>`).join('')}</div>
-  <p style="text-align:center;margin:18px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;return}
+  <button class="btn ghost" id="lkGer" style="width:100%;margin-top:16px">Gerente: abrir Configurar</button>
+  <p style="text-align:center;margin:14px 0 0"><a href="#" style="color:var(--mut)">Abrir o cardápio dos clientes</a></p>`;
+  $('#lkGer').onclick=()=>gerente('Abrir Configurar',()=>{$('#lockScr').hidden=true;if(location.hash==='#admin')route();else location.hash='#admin'},true);return}
  let pin='',busy=false;const draw=()=>{$('#lpins').innerHTML=[0,1,2,3].map(i=>`<i class="${i<pin.length?'on':''}"></i>`).join('')};
  $('#lockIn').innerHTML=`<h2>${esc(f.nome)}</h2><p style="text-align:center;margin:8px 0 0">Digite a sua senha</p><div class="pins" id="lpins"></div>
  <div class="pinpad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-lk="${k}">${k}</button>`).join('')}</div>
@@ -1043,11 +1046,11 @@ function pinAsk(f,then){let pin='';
 function renderFu(){$('#fuList').innerHTML=FUNCS.map(f=>`<div class="fu"><b>${esc(f.nome)}</b><span style="color:var(--mut)">senha ••••</span><button class="lnk" data-fpin="${esc(f.id)}">Trocar senha</button><button class="lnk" data-fdel="${esc(f.id)}">Remover</button></div>`).join('')||'<p style="color:var(--mut)">Nenhum funcionário cadastrado. Sem cadastro, o caixa funciona sem senha.</p>'}
 $('#fuAdd').onclick=()=>{const n=$('#fuN').value.trim(),pn=$('#fuP').value.trim();if(!n)return toast('Digite o nome');if(!/^\d{4}$/.test(pn))return toast('A senha precisa ter 4 números');
  if(FUNCS.some(f=>f.nome.toLowerCase()===n.toLowerCase()))return toast('Já existe alguém com esse nome');
- FUNCS.push({id:'f'+Date.now().toString(36),nome:n,pin:pn});ls.set('funcs',FUNCS);$('#fuN').value=$('#fuP').value='';renderFu();fnPill();ev('func',`Cadastrou o funcionário ${n}`);syncLoja();toast(n+' cadastrado')};
+ FUNCS.push({id:'f'+Date.now().toString(36),nome:n,pin:pn});ls.set('funcs',FUNCS);pushCfg();$('#fuN').value=$('#fuP').value='';renderFu();fnPill();ev('func',`Cadastrou o funcionário ${n}`);syncLoja();toast(n+' cadastrado')};
 $('#fuList').addEventListener('click',e=>{const d=e.target.closest('[data-fdel]'),pc=e.target.closest('[data-fpin]');
- if(d){const f=FUNCS.find(x=>x.id===d.dataset.fdel);ask(`Remover ${f.nome}?`,'Remover',()=>{FUNCS=FUNCS.filter(x=>x!==f);ls.set('funcs',FUNCS);if(FN&&FN.id===f.id){FN=null;ls.set('fn',null)}renderFu();fnPill();ev('func',`Removeu o funcionário ${f.nome}`);syncLoja()},true)}
+ if(d){const f=FUNCS.find(x=>x.id===d.dataset.fdel);ask(`Remover ${f.nome}?`,'Remover',()=>{FUNCS=FUNCS.filter(x=>x!==f);ls.set('funcs',FUNCS);pushCfg();if(FN&&FN.id===f.id){FN=null;ls.set('fn',null)}renderFu();fnPill();ev('func',`Removeu o funcionário ${f.nome}`);syncLoja()},true)}
  if(pc){const f=FUNCS.find(x=>x.id===pc.dataset.fpin);$('#mB').innerHTML=`<div class="top"><h2>Nova senha de ${esc(f.nome)}</h2>${X}</div><input id="npin" inputmode="numeric" maxlength="4" placeholder="4 números" style="margin-top:14px"><button class="btn" id="npGo" style="width:100%;margin-top:14px">Salvar</button>`;open('ovB');
-  $('#npGo').onclick=()=>{const v=$('#npin').value.trim();if(!/^\d{4}$/.test(v))return toast('A senha precisa ter 4 números');f.pin=v;ls.set('funcs',FUNCS);close('ovB');toast('Senha trocada');ev('func',`Trocou a senha de ${f.nome}`)}}});
+  $('#npGo').onclick=()=>{const v=$('#npin').value.trim();if(!/^\d{4}$/.test(v))return toast('A senha precisa ter 4 números');f.pin=v;ls.set('funcs',FUNCS);pushCfg();close('ovB');toast('Senha trocada');ev('func',`Trocou a senha de ${f.nome}`)}}});
 
 /* ======================= COFRE NA INTERNET (Firebase) ======================= */
 const FBC={apiKey:'AIzaSyDDJvRvy448vcZYXlI1QIbhsyEGuAEqYMk',authDomain:'dogreal-c10d3.firebaseapp.com',projectId:'dogreal-c10d3',storageBucket:'dogreal-c10d3.firebasestorage.app',messagingSenderId:'2793622113',appId:'1:2793622113:web:03e527b7f982c6d75d7820'};
@@ -1074,7 +1077,7 @@ function clPill(){const b=$('#clPill');if(!b)return;if(!CL.on){b.style.display='
  if($('#clBox')&&location.hash==='#admin'&&!$('#clBox').contains(document.activeElement))renderCl()}
 $('#clPill').onclick=()=>location.hash='#admin';
 async function clStart(){if(!CL.on||clL)return;try{const c=await fbApp('loja');if(clL)return;clL=true;
- c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen()}})}catch(e){setTimeout(clStart,30000)}}
+ c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen()}})}catch(e){setTimeout(clStart,30000)}}
 addEventListener('online',()=>{if(!clL)clStart();flush()});
 setInterval(()=>{if(CL.on){if(pend())flush();syncLoja()}},5*60000);
 function ev(tipo,txt,val,fu){if(!CL.on)return;const at=Date.now(),id=DEV+'_'+at.toString(36)+Math.random().toString(36).slice(2,5);
@@ -1102,14 +1105,14 @@ function cmdApply(id,c){const done=ls.get('cmdOk',[]);
   if(txt){sv.est();sv.mov();ev('estoque',txt+' (pelo painel)',+c.v||null,'Dono (painel)');toast('O dono atualizou o estoque: '+txt);const h=location.hash;if(h==='#estoque')renderEst();if(h==='#balcao')renderPdv()}}
  put('comandos',id,{...c,ok:true,okAt:Date.now()})}
 let mvT={};function menuEv(txt,key){clearTimeout(mvT[key]);mvT[key]=setTimeout(()=>ev('cardapio',txt),4000)}
-function clSeed(){if(!CL.on)return;const days=new Set(ORD.map(o=>dkey(o.at)));Object.keys(DIAS).forEach(k=>days.add(k));
+function clSeed(){if(!CL.on)return;pushCfg();const days=new Set(ORD.map(o=>dkey(o.at)));Object.keys(DIAS).forEach(k=>days.add(k));
  days.forEach(syncDay);ORD.filter(o=>dkey(o.at)===dkey(Date.now())).forEach(o=>put('pedidos',DEV+'_'+o.id,{...o,dev:DEV,loja:CL.nome,dia:dkey(o.at)}));
  if(CX)syncCx(CX);CXS.filter(c=>dkey(c.fechado)===dkey(Date.now())).forEach(syncCx);syncLoja()}
 const AUTHERR={'auth/invalid-credential':'E-mail ou senha errados.','auth/wrong-password':'E-mail ou senha errados.','auth/user-not-found':'E-mail ou senha errados.','auth/invalid-email':'Esse e-mail não está certo.','auth/network-request-failed':'Sem internet. Conecte e tente de novo.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.'};
 function renderCl(){const b=$('#clBox');if(!b)return;
  if(CL.on){const n=pend();b.innerHTML=`<p style="margin-top:0">Este aparelho <b>(${esc(CL.nome)})</b> envia sozinho as vendas, o caixa, o estoque e tudo o que cada funcionário faz para o <b>Painel do dono</b>. Sem internet ele guarda e envia quando ela voltar.</p>
   <div class="tot"><span>Situação</span><b class="${clU&&!CL.err?'up':'down'}">${!clU?'Desconectado: entre de novo':CL.err==='permission-denied'?'O cofre recusou: confira as regras':n?n+' registro'+(n>1?'s':'')+' esperando internet':'Tudo enviado'}</b></div>
-  ${clU?'':`<label class="f">Senha da conta ${esc(CL.email)}</label><input id="clP" type="password" autocomplete="off"><button class="btn gold" id="clRe" style="width:100%;margin-top:10px">Entrar de novo</button>`}
+  ${clU?'':`<label class="f">Senha da conta ${esc(CL.email)}${CL.gpLink?' (é a senha do gerente)':''}</label><input id="clP" type="password" autocomplete="off"><button class="btn gold" id="clRe" style="width:100%;margin-top:10px">Entrar de novo</button>`}
   <div class="row"><button class="btn alt" id="clSeed">Enviar tudo de novo</button><button class="btn ghost" id="clOff">Desligar o envio</button></div>`}
  else b.innerHTML=`<p style="margin-top:0">Conecte este aparelho ao cofre para você acompanhar <b>de qualquer lugar</b>, no celular, as vendas, o caixa e o passo a passo de cada funcionário. Faça isso <b>uma vez só</b> em cada aparelho da loja.</p>
   <div class="fg"><div><label class="f">E-mail da loja</label><input id="clE" value="loja@dogreal.app" autocomplete="off"></div><div><label class="f">Senha da loja</label><input id="clP" type="password" autocomplete="off"></div><div><label class="f">Nome deste aparelho</label><input id="clN" value="${esc(CL.nome)}" placeholder="Ex.: iPad do balcão"></div></div>
@@ -1118,7 +1121,7 @@ function renderCl(){const b=$('#clBox');if(!b)return;
 $('#clBox').addEventListener('click',async e=>{const id=e.target.id;
  if(id==='clGo'||id==='clRe'){const email=(id==='clGo'?$('#clE').value:CL.email).trim().toLowerCase(),pass=$('#clP').value;if(!email||!pass)return toast('Digite o e-mail e a senha');
   e.target.disabled=true;e.target.textContent='Conectando…';
-  try{const c=await fbApp('loja');await c.F.signInWithEmailAndPassword(c.auth,email,pass);const first=!CL.on;
+  try{const c=await fbApp('loja');await lojaSign(c,email,pass);const first=!CL.on;
    CL.on=true;CL.email=email;CL.err='';if(id==='clGo')CL.nome=$('#clN').value.trim()||'Balcão';ls.set('cl',CL);clU=c.auth.currentUser;clStart();
    if(first){ev('conectou',`Aparelho “${CL.nome}” conectado ao painel`);clSeed()}flush();toast('Conectado ao painel');renderCl();clPill()}
   catch(err){toast(AUTHERR[err.code]||'Não conectou: '+(err.code||err.message));e.target.disabled=false;e.target.textContent=id==='clGo'?'Conectar ao painel':'Entrar de novo'}}
@@ -1126,6 +1129,48 @@ $('#clBox').addEventListener('click',async e=>{const id=e.target.id;
  if(id==='clOff')ask('Desligar o envio para o painel? Você deixa de acompanhar este aparelho de longe.','Desligar',async()=>{ev('desconectou',`Aparelho “${CL.nome}” desligado do painel`);await new Promise(r=>setTimeout(r,800));
   CL.on=false;ls.set('cl',CL);try{const c=await fbApp('loja');await c.F.signOut(c.auth)}catch(e){}clU=null;renderCl();clPill()},true);
 });
+
+/* ======================= CONFIGURAÇÃO NO COFRE =======================
+   Funcionários, senha do gerente e cardápio ficam no cofre (config/loja).
+   Um aparelho novo é liberado só com a senha do gerente: ela vira a senha da conta loja. */
+const lojaPw=pin=>'dogreal-'+pin;
+async function lojaSign(c,email,pass){if(/^\d{6}$/.test(pass)){try{return await c.F.signInWithEmailAndPassword(c.auth,email,lojaPw(pass))}catch(e){if(e.code==='auth/network-request-failed')throw e}}
+ return c.F.signInWithEmailAndPassword(c.auth,email,pass)}
+let cfgAt=ls.get('cfgAt',0),pcT;
+function pushCfg(){if(!CL.on)return;cfgAt=Date.now();ls.set('cfgAt',cfgAt);clearTimeout(pcT);
+ pcT=setTimeout(()=>put('config','loja',{funcs:FUNCS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),2000)}
+{const m=sv.menu;sv.menu=()=>{const ok=m();pushCfg();return ok}}
+function cfgApply(d){if(!d||!(d.at>cfgAt))return false;
+ if(Array.isArray(d.funcs)){FUNCS=d.funcs;ls.set('funcs',FUNCS);if(FN&&!FUNCS.find(f=>f.id===FN.id)){FN=null;ls.set('fn',null)}}
+ if(d.gp){ls.set('gp',d.gp)}if(d.menuJ){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D)}}catch(e){}}
+ if(d.ligado&&d.gp)CL.gpLink=d.gp.h,ls.set('cl',CL);cfgAt=d.at;ls.set('cfgAt',cfgAt);return true}
+let cfgOn=false;
+function cfgListen(){if(cfgOn||!clU||!apps.loja)return;cfgOn=true;const c=apps.loja;
+ c.F.onSnapshot(c.F.doc(c.db,'config','loja'),s=>{const d=s.data();if(d&&d.dev!==DEV&&cfgApply(d)){fnPill();route();toast('Funcionários e cardápio atualizados de outro aparelho')}},()=>{cfgOn=false;setTimeout(cfgListen,60000)})}
+// liga a senha do gerente à conta loja (uma vez), para liberar aparelhos novos só com ela
+async function gLink(pin){const gp=ls.get('gp',null);if(!CL.on||!clU||!gp||CL.gpLink===gp.h||!apps.loja)return;const c=apps.loja;
+ const ok=()=>{CL.gpLink=gp.h;ls.set('cl',CL);pushCfg();ev('gerente','Senha do gerente ligada: aparelhos novos podem ser liberados com ela');toast('Pronto: aparelhos novos já podem ser liberados com a senha do gerente')};
+ try{await c.F.updatePassword(clU,lojaPw(pin));ok()}
+ catch(e){if(e.code!=='auth/requires-recent-login')return;
+  $('#mB').innerHTML=`<div class="top"><h2>Liberar aparelhos com a senha do gerente</h2>${X}</div>
+  <p style="margin-top:12px">Para que outros aparelhos sejam liberados <b>só com a senha do gerente</b>, digite a <b>senha da conta loja</b> uma última vez.</p>
+  <p class="hint">Depois disso, a senha da conta loja passa a ser a própria senha do gerente.</p>
+  <label class="f">Senha atual da conta loja</label><input id="glP" type="password" autocomplete="off">
+  <button class="btn gold" id="glGo" style="width:100%;margin-top:14px">Confirmar</button><button class="btn ghost" data-close style="width:100%;margin-top:8px">Agora não</button>`;open('ovB');
+  $('#glGo').onclick=async()=>{const b=$('#glGo');b.disabled=true;
+   try{const old=$('#glP').value;let cred=c.F.EmailAuthProvider.credential(CL.email,old);
+    try{await c.F.reauthenticateWithCredential(clU,cred)}catch(er){if(!/^\d{6}$/.test(old))throw er;await c.F.reauthenticateWithCredential(clU,c.F.EmailAuthProvider.credential(CL.email,lojaPw(old)))}
+    await c.F.updatePassword(clU,lojaPw(pin));close('ovB');ok()}
+   catch(er){b.disabled=false;toast(AUTHERR[er.code]||'Não deu certo: '+(er.code||er.message))}}}}
+// aparelho novo: liberar com a senha do gerente
+function liberar(){
+ pinPad('Liberar este aparelho','Digite a senha do gerente',6,async pin=>{
+  try{const c=await fbApp('loja');await c.F.signInWithEmailAndPassword(c.auth,'loja@dogreal.app',lojaPw(pin));
+   const s=await c.F.getDoc(c.F.doc(c.db,'config','loja'));const d=s.data();
+   if(!d||!d.funcs||!d.funcs.length){toast('O cofre ainda não tem funcionários. Configure primeiro o aparelho principal.');return}
+   cfgAt=0;cfgApply(d);CL.on=true;CL.email='loja@dogreal.app';CL.err='';CL.nome=CL.nome&&CL.nome!=='Balcão'?CL.nome:'Aparelho '+DEV.slice(-4).toUpperCase();ls.set('cl',CL);clU=c.auth.currentUser;
+   $('#mF').onclick=null;close('ovF');clStart();ev('conectou',`Aparelho “${CL.nome}” liberado com a senha do gerente`);syncLoja();toast('Aparelho liberado');route();return true}
+  catch(e){toast(e.code==='auth/network-request-failed'||e.message==='fb'?'Precisa de internet para liberar o aparelho':e.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Senha errada, ou a senha do gerente ainda não foi ligada no aparelho principal')}})}
 
 /* ======================= PAINEL DO DONO ======================= */
 const PN={p:'dia',ref:new Date(),un:[],ped:[],evs:[],cxs:[],cxa:[],lojas:[],res:[],fu:'',ok:false,err:''};
@@ -1246,7 +1291,7 @@ function gerente(motivo,then,sess){
  const gp=ls.get('gp',null);if(!gp)return gCreate(then,sess);
  const lk=ls.get('gLock',0);if(lk>Date.now())return toast(`Senha bloqueada por erros. Tente em ${Math.ceil((lk-Date.now())/60000)} min.`);
  pinPad('Senha do gerente',motivo,6,async pin=>{
-  if(await hashPin(pin,gp.s)===gp.h){ls.set('gTry',0);if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');then();return true}
+  if(await hashPin(pin,gp.s)===gp.h){ls.set('gTry',0);if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');then();if(sess)gLink(pin);return true}
   const n=ls.get('gTry',0)+1;ls.set('gTry',n);ev('gerErrado',`Senha de gerente errada ao tentar: ${motivo}`);
   if(n>=5){ls.set('gTry',0);ls.set('gLock',Date.now()+5*60000);close('ovF');toast('5 erros: senha bloqueada por 5 minutos');ev('gerErrado','Senha de gerente bloqueada por 5 erros seguidos')}
   else toast(`Senha errada (${5-n} tentativa${5-n>1?'s':''} restante${5-n>1?'s':''})`)},
@@ -1256,7 +1301,7 @@ function gCreate(then,sess){
  pinPad('Crie a senha do gerente','6 números. Só o dono deve saber.',6,p1=>{
   pinPad('Repita a senha do gerente','Digite os mesmos 6 números',6,async p2=>{
    if(p1!==p2){toast('As senhas não são iguais. Comece de novo.');gCreate(then,sess);return true}
-   const s=crypto.getRandomValues(new Uint32Array(2)).join('-');ls.set('gp',{s,h:await hashPin(p1,s)});ls.set('gTry',0);
+   const s=crypto.getRandomValues(new Uint32Array(2)).join('-');ls.set('gp',{s,h:await hashPin(p1,s)});ls.set('gTry',0);pushCfg();setTimeout(()=>gLink(p1),500);
    if(sess)gUnlock=Date.now();$('#mF').onclick=null;close('ovF');toast('Senha do gerente criada');ev('gerente','Senha do gerente criada neste aparelho');then();return true});return true})}
 function gForgot(then,sess){
  $('#mF').onclick=null;
