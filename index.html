@@ -106,6 +106,10 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt span{flex:1}
 .tmr{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
 .tmr.sm{margin:0}.tmr.sm .ring{width:76px;height:76px}.tmr.sm .tl{display:none}
+.dtabs{display:flex;gap:6px;margin:16px 0 4px;padding:5px;background:var(--line);border-radius:16px;overflow-x:auto}
+.dtabs button{flex:1;min-height:52px;border:0;border-radius:12px;background:transparent;font:inherit;font-weight:800;font-size:16px;color:var(--mut);white-space:nowrap;padding:0 12px;cursor:pointer}
+.dtabs button.on{background:var(--card);color:var(--wine);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.dtabs b{display:inline-block;min-width:24px;padding:1px 7px;margin-left:4px;border-radius:99px;background:var(--wine);color:#fff;font-size:14px}
 .notas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:10px}
 .nota{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06);-webkit-tap-highlight-color:transparent}
 .nota:active{transform:scale(.98)}
@@ -1569,17 +1573,17 @@ function onlProc(){if(!ls.get('onl',false))return;const pend=onlPend(),pill=$('#
 setInterval(onlProc,5000);
 function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}</div>`}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
-function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').slice(-8).reverse();
+function onlBody(dia){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').reverse();let t=ls.get('dlTab','and');if(t==='dia'&&!dia)t='and';
  return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
   <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${endHtml(d.end)}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
- <h3 style="margin:16px 0 0">Em andamento (${and.length})</h3>
- ${and.length?`<div class="notas">${and.map(o=>{const n=(o.items||[]).reduce((t,i)=>t+(+i.qty||0),0);return`<div class="nota" data-od="${esc(o.id)}" role="button" tabindex="0">
+ <div class="dtabs"><button data-dt="and" class="${t==='and'?'on':''}">🔥 Pedidos <b>${and.length}</b></button><button data-dt="sai" class="${t==='sai'?'on':''}">🛵 Saíram p/ entrega <b>${sai.length}</b></button>${dia?`<button data-dt="dia" class="${t==='dia'?'on':''}">📅 Por dia</button>`:''}</div>
+ ${t!=='and'?'':and.length?`<div class="notas">${and.map(o=>{const n=(o.items||[]).reduce((t,i)=>t+(+i.qty||0),0);return`<div class="nota" data-od="${esc(o.id)}" role="button" tabindex="0">
   <div class="nh"><b>#${pad(o.n)}</b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
   <div class="nb">${tmrHTML(o,1)}<div class="ni"><b>${esc(o.cli||'')}</b><small>${esc(o.bairro||'')}</small><small>${n} ite${n===1?'m':'ns'} · ${R(o.total)}</small><small>${esc(o.pag||'')}</small></div></div>
   <button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="width:100%;min-height:50px;font-size:16px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`}).join('')}</div><p class="hint" style="margin:6px 0 0">Toque na nota para ver tudo: endereço, mapa, itens e telefone.</p>`:'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}
- ${sai.length?`<h3 style="margin:16px 0 4px">Saíram para entrega</h3>`+sai.map(o=>`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:48px;align-items:center"><span>#${pad(o.n)} · <u>${esc(o.cli)}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small>${o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`).join(''):''}`;}
+ ${t!=='sai'?'':sai.length?`<div style="margin-top:6px"></div>`+sai.map(o=>`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:48px;align-items:center"><span>#${pad(o.n)} · <u>${esc(o.cli)}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small>${o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`).join(''):'<p style="color:var(--mut);margin:10px 0 0">Nenhum pedido saiu para entrega hoje.</p>'}`;}
 const isDel=()=>location.hash==='#delivery';
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
 const delMode=()=>ls.get('modo','')==='delivery';
@@ -1600,7 +1604,7 @@ let DLH='';
 function dlHist(){const hoje=dkey(Date.now()),ont=dkey(Date.now()-864e5),k=DLH||hoje,[y,m,d]=k.split('-');
  const nome=k===hoje?'hoje':k===ont?'ontem':`${d}/${m}/${y}`;
  const os=ORD.filter(o=>o.online&&dkey(o.at)===k).sort((a,b)=>b.at-a.at),ok=os.filter(o=>!o.cancel&&o.onlSt!=='cancelado');
- return`<h3 style="margin:24px 0 6px">📅 Pedidos do site por dia</h3>
+ return`<h3 style="margin:12px 0 6px">📅 Pedidos do site por dia</h3>
  <div class="fchips" style="align-items:center"><button data-dh="${hoje}" class="${k===hoje?'on':''}">Hoje</button><button data-dh="${ont}" class="${k===ont?'on':''}">Ontem</button>
  <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700">Outro dia: <input type="date" id="dlDia" value="${k}" max="${hoje}" style="min-height:44px;width:auto"></label></div>
  <div class="box" style="margin-top:8px"><p style="margin:0 0 6px;color:var(--mut)">${os.length?`<b>${ok.length} pedido${ok.length===1?'':'s'}</b> ${nome} · total <b>${R(ok.reduce((t,o)=>t+(+o.total||0),0))}</b>${os.length>ok.length?` · ${os.length-ok.length} cancelado${os.length-ok.length>1?'s':''}`:''}`:`Nenhum pedido do site ${nome}.`}</p>
@@ -1617,7 +1621,7 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center"><b>⏱️ Contador:</b><small style="color:var(--mut)">🔒 mudar pede a senha do gerente</small>
    <label style="display:flex;align-items:center;gap:6px">prazo de <select id="dlPrazo" style="width:auto;min-height:44px">${[20,25,30,35,40,45,50,60,70,80,90].map(v=>`<option ${v===PRAZO()?'selected':''}>${v}</option>`).join('')}</select> min</label>
    <label style="display:flex;align-items:center;gap:6px">fica vermelho faltando <select id="dlAlerta" style="width:auto;min-height:44px">${[5,10,15,20,25,30].map(v=>`<option ${v===ALERTA()?'selected':''}>${v}</option>`).join('')}</select> min</label></div>
-  ${onlBody()}${dlHist()}
+  ${onlBody(1)}${ls.get('dlTab','and')==='dia'?dlHist():''}
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`;tmrTick()}
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
 const PRAZO=()=>+ls.get('dlPrazo',40),ALERTA=()=>+ls.get('dlAlerta',20);
@@ -1642,6 +1646,7 @@ function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.te
  <h3 style="margin:16px 0 4px">Pedido</h3>${onlItems(o.items||[])}
  <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB');tmrTick()}
 const onlClick=async e=>{
+ {const dt=e.target.closest('[data-dt]');if(dt){ls.set('dlTab',dt.dataset.dt);return onlList()}}
  {const od=e.target.closest('[data-od]');if(od&&!e.target.closest('button,a')){const o=ORD.find(x=>x.id===od.dataset.od);if(o)onlDet(o);return}}
  const a=e.target.closest('[data-oa]'),rj=e.target.closest('[data-or]'),nx=e.target.closest('[data-on]'),rp=e.target.closest('[data-orp]');
  if(a){const id=a.dataset.oa,d=ONLP[id];if(!d)return;if(!CX&&!delMode()){close('ovA');return openCaixa(true)}if(needFn())return;
