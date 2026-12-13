@@ -614,7 +614,8 @@ async function pubLoad(force){if(!force&&Date.now()-PUB.at<30000)return;PUB.at=D
  try{const c=await fsGet('publico/cardapio');if(c.menuJ&&!isLoja()){const m=JSON.parse(c.menuJ);if(m&&m.prods){D=m;ls.set('menuPub',m)}}}catch(e){}
  try{const st=await fsGet('publico/status');PUB.aberto=!!st.aberto&&Math.abs(Date.now()-st.at)<6*60000}catch(e){PUB.aberto=e.message==='http 404'?false:null}
  if(location.hash.slice(1)===''){renderMenu();if($('#ovCart').classList.contains('on'))renderCart()}}
-const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'Pix',troco:'',semTroco:false},ls.get('onlCk',{}));
+const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'',troco:'',semTroco:false},ls.get('onlCk',{}));
+const okPagReset=()=>{OK.pag='';OK.troco='';OK.semTroco=false;ls.set('onlCk',OK)};
 const bairros=()=>(D.bairros||[]).filter(b=>b.n);
 const onlTaxa=()=>{const b=bairros().find(x=>x.n===OK.bairro);return b?+b.t||0:0};
 let onlSending=false,onlPoll=0;
@@ -657,20 +658,21 @@ $('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'&&e.t
 $('#mCart').addEventListener('click',async e=>{
  const t=e.target.closest('[data-okt]');if(t){OK.pag=t.dataset.okt;ls.set('onlCk',OK);return renderOnl()}
  if(e.target.id==='okNovo'){ls.set('lastOnl',null);return renderOnl()}
- if(e.target.id==='okClr')return ask('Tirar todos os itens da sacola?','Esvaziar',()=>{cart=[];ls.set('cart',cart);renderBag();renderOnl();open('ovCart');toast('Sacola vazia')},true);
+ if(e.target.id==='okClr')return ask('Tirar todos os itens da sacola?','Esvaziar',()=>{cart=[];ls.set('cart',cart);okPagReset();renderBag();renderOnl();open('ovCart');toast('Sacola vazia')},true);
  if(e.target.id!=='okGo'||onlSending)return;
  const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,tel=OK.tel.replace(/\D/g,''),bad=m=>{toast(m);return false};
  if(OK.nome.trim().length<2)return bad('Escreva o seu nome');
  if(tel.length<10)return bad('Escreva o telefone com DDD');
  if(!OK.bairro.trim())return bad('Escolha o bairro');
  if(OK.end.trim().length<5)return bad('Escreva a rua e o número');
+ if(!OK.pag)return bad('Escolha como vai pagar');
  if(OK.pag==='Dinheiro'&&!OK.semTroco&&!(num(OK.troco)>=tot))return bad('Troco para quanto? (ou marque “Não preciso de troco”)');
  const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
  const data={at:Date.now(),nome:OK.nome.trim().slice(0,50),tel:OK.tel.trim().slice(0,20),bairro:OK.bairro.trim().slice(0,40),end:(OK.end.trim()+(OK.comp.trim()?' - '+OK.comp.trim():'')).slice(0,250),
   taxa:tx,pag:OK.pag,troco:OK.pag==='Dinheiro'&&!OK.semTroco?num(OK.troco):0,sub,total:tot,st:'novo',
   items:cart.slice(0,40).map(i=>({pid:i.pid,nome:i.nome,qty:i.qty,preco:i.preco,ch:i.ch||'',adds:i.adds||[],sem:i.sem||[],obs:i.obs||''}))};
  onlSending=true;renderOnl();
- try{await fsCreate('online',id,data);ls.set('lastOnl',{id,at:Date.now(),total:tot,pag:OK.pag,st:'novo'});setTimeout(onlCheck,4000);cart=[];ls.set('cart',cart);renderBag();onlSending=false;renderOnl()}
+ try{await fsCreate('online',id,data);ls.set('lastOnl',{id,at:Date.now(),total:tot,pag:OK.pag,st:'novo'});setTimeout(onlCheck,4000);okPagReset();cart=[];ls.set('cart',cart);renderBag();onlSending=false;renderOnl()}
  catch(err){onlSending=false;renderOnl();toast(/http/.test(err.message)?'Não deu para enviar. Tente de novo em instantes.':'Sem internet. Confira a conexão e tente de novo.')}});
 
 /* ======================= BALCÃO ======================= */
