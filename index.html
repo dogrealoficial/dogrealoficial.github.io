@@ -109,8 +109,8 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .sab i{width:26px;height:26px;border-radius:50%;background:var(--sc)}
 .sab.on{border-color:var(--sc);background:var(--sc);color:#fff}.sab.on i{background:#fff;box-shadow:inset 0 0 0 7px var(--sc)}
 .sab.off{opacity:.38;text-decoration:line-through}.sab small{font-size:13px;font-weight:700;color:var(--bad);text-decoration:none}.chq.off{opacity:.45}
-.popts{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px}
-.popt{min-height:46px;padding:0 14px;border-radius:999px;border:2px solid var(--ok);background:none;font:inherit;font-weight:700;font-size:15px;color:inherit;cursor:pointer;touch-action:manipulation}
+.popts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;padding:0 0 14px}
+.popt{min-height:50px;padding:0 10px;text-align:center;width:100%;border-radius:999px;border:2px solid var(--ok);background:none;font:inherit;font-weight:700;font-size:15px;color:inherit;cursor:pointer;touch-action:manipulation}
 .popt.off{border-color:var(--bad);background:var(--bad);color:#fff;text-decoration:line-through}
 .sab.on::after{content:'✓';position:absolute;top:6px;right:10px;font-size:18px}
 .chq{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 4px;font:inherit;color:inherit;text-align:left;min-height:56px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -1508,7 +1508,7 @@ function tabsUI(){const dm=delMode();document.querySelectorAll('#tabs a').forEac
 function renderPau(){const g=$('#paPg');const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id));
  g.innerHTML=`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender. Nos que têm sabores, dá para pausar <b>só o sabor</b> que acabou.</p>
  ${cs.map(c=>`<h3 style="margin:16px 0 6px">${esc(c.nome)}</h3><div class="box">${D.prods.filter(p=>p.cat===c.id).map(p=>`<div class="tot" style="align-items:center;min-height:56px"><span style="font-size:17px;${p.ativo?'':'color:var(--mut);text-decoration:line-through'}">${esc(p.nome)}</span>
-  <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>${p.ativo&&p.esc?.length?`<div class="popts">${p.esc.map(o=>`<button class="popt ${escOff(p,o)?'off':''}" data-pop="${esc(p.id)}" data-o="${esc(o)}">${escOff(p,o)?'⏸':'✅'} ${esc(o)}</button>`).join('')}</div>`:''}`).join('')}</div>`).join('')}</div>`}
+  <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>${p.ativo&&p.esc?.length&&!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="popts">${p.esc.map(o=>`<button class="popt ${escOff(p,o)?'off':''}" data-pop="${esc(p.id)}" data-o="${esc(o)}">${escOff(p,o)?'⏸':'✅'} ${esc(o)}</button>`).join('')}</div>`:''}`).join('')}</div>`).join('')}</div>`}
 $('#paPg').addEventListener('click',e=>{const po=e.target.closest('[data-pop]');if(po){const p=prod(po.dataset.pop),o=po.dataset.o;if(!p)return;const off=new Set(p.escOff||[]);off.has(o)?off.delete(o):off.add(o);p.escOff=[...off];sv.menu();
   ev('cardapio',`${off.has(o)?'Pausou':'Voltou a vender'} ${p.nome}: ${o}`);toast(off.has(o)?`${o} pausado`:`${o} voltou`);return renderPau()}
  const b=e.target.closest('[data-pau]');if(!b)return;const p=prod(b.dataset.pau);if(!p)return;p.ativo=!p.ativo;sv.menu();
