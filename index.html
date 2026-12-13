@@ -1592,11 +1592,13 @@ let onlSeen=new Set(),onlRingAt=0,onlLastN=-1;
 function onlProc(){if(!ls.get('onl',false))return;const pend=onlPend(),pill=$('#onlPill');
  if(pill){pill.style.display='inline-flex';const k=onlAnd().length;pill.textContent=pend.length?`🛵 ${pend.length} pedido${pend.length>1?'s':''} novo${pend.length>1?'s':''}!`:`🛵 Site${k?' · '+k+' em andamento':''}`;pill.classList.toggle('alert',!!pend.length)}
  const fresh=pend.filter(id=>!onlSeen.has(id));fresh.forEach(id=>onlSeen.add(id));
- if(pend.length&&Date.now()-onlRingAt>4000){onlRingAt=Date.now();beep()}
+ if(pend.length&&Date.now()-onlRingAt>3500){onlRingAt=Date.now();beep()}
  if(isDel()&&$('#lockScr').hidden){if(fresh.length||pend.length!==onlLastN)renderDel();onlLastN=pend.length;return}
  if(fresh.length&&location.hash.slice(1)in VIEWS&&$('#lockScr').hidden&&!document.querySelector('.ov.on'))onlList();
  else if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()}
 setInterval(onlProc,5000);
+// toca de novo a cada ~3,5 s enquanto tiver pedido novo esperando
+setInterval(()=>{if(ls.get('onl',false)&&onlPend().length&&Date.now()-onlRingAt>3500){onlRingAt=Date.now();beep()}},1000);
 function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}</div>`}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
 function onlBody(){const pend=onlPend(),and=onlAnd(),k=dlK(),hj=k===dkey(Date.now()),dia=ORD.filter(o=>o.online&&dkey(o.at)===k).sort((a,b)=>b.at-a.at),sai=dia.filter(o=>o.onlSt==='saiu');const t='and';
@@ -1647,6 +1649,10 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center"><b>⏱️ Contador:</b><small style="color:var(--mut)">🔒 mudar pede a senha do gerente</small>
    <label style="display:flex;align-items:center;gap:6px">prazo de <select id="dlPrazo" style="width:auto;min-height:44px">${[20,25,30,35,40,45,50,60,70,80,90].map(v=>`<option ${v===PRAZO()?'selected':''}>${v}</option>`).join('')}</select> min</label>
    <label style="display:flex;align-items:center;gap:6px">fica vermelho faltando <select id="dlAlerta" style="width:auto;min-height:44px">${[5,10,15,20,25,30].map(v=>`<option ${v===ALERTA()?'selected':''}>${v}</option>`).join('')}</select> min</label></div>
+  <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center"><b>🔊 Toque de pedido novo:</b>
+   <select id="dlSom" style="width:auto;min-height:44px">${Object.entries(SONS).map(([k,l])=>`<option value="${k}" ${k===ls.get('dlSom','campainha')?'selected':''}>${l}</option>`).join('')}</select>
+   <button class="btn alt" id="dlSomT" style="flex:none;min-height:44px">▶ Testar som</button>
+   <small style="color:var(--mut);flex-basis:100%">Toca sem parar até aceitar o pedido. Deixe o volume do aparelho no máximo.</small></div>
   ${onlBody()}
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`;tmrTick()}
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
@@ -1696,9 +1702,11 @@ $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
 $('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}});
 $('#mA').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}});
 $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}
+ if(e.target.id==='dlSom'){ls.set('dlSom',e.target.value);beep(e.target.value);return}
  if(e.target.id==='dlPrazo'||e.target.id==='dlAlerta'){const t=e.target,id=t.id,v=+t.value,old=id==='dlPrazo'?PRAZO():ALERTA();t.value=old;
   gerente(id==='dlPrazo'?`Mudar o prazo do contador para ${v} min`:`Mudar o aviso vermelho para ${v} min`,()=>{ls.set(id,v);const el=$('#'+id);if(el)el.value=v;tmrTick();ev('contador',`Contador: ${id==='dlPrazo'?'prazo':'aviso vermelho'} de ${old} para ${v} min`);toast('Contador ajustado')})}});
 $('#dlPg').addEventListener('click',e=>{
+ if(e.target.id==='dlSomT'){beep();return toast('Tocando: '+SONS[ls.get('dlSom','campainha')])}
 
  if(e.target.id==='dlAb'){const ab=!ls.get('dlAb',true);ls.set('dlAb',ab);onlStatus();ev('online',ab?'Abriu para pedidos do site':'Fechou para pedidos do site');toast(ab?'Aberto: os clientes já podem pedir':'Fechado: os clientes veem a loja fechada');return renderDel()}
  if(e.target.id==='dlSair')return gerente('Tirar do modo delivery',()=>{ls.set('modo','');ls.set('onl',false);onlStop();onlStatus();ev('online',`Aparelho “${CL.nome}” saiu do modo delivery`);toast('Aparelho voltou ao normal');tabsUI();renderDel()});
@@ -1706,7 +1714,18 @@ $('#dlPg').addEventListener('click',e=>{
  if(e.target.id==='dlCx')return openCaixa();onlClick(e)});
 $('#ovA').addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===$('#ovA'))delete $('#mA').dataset.onl},true);
 let actx=null;document.addEventListener('pointerdown',()=>{try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}},true);
-function beep(){try{if(!actx)return;[0,.35,.7].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.4,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.3);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.3)})}catch(e){}}
+// no iPhone, "playback" faz o som tocar mesmo com a chave do silencioso ligada
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+const SONS={campainha:'🔔 Campainha forte',sirene:'🚨 Sirene',alarme:'⏰ Alarme rápido',suave:'🎵 Apito suave (antigo)'};
+let aOut=null;function aBus(){if(aOut)return aOut;const c=actx.createDynamicsCompressor();c.threshold.value=-10;c.knee.value=0;c.ratio.value=4;const g=actx.createGain();g.gain.value=1;g.connect(c);c.connect(actx.destination);return aOut=g}
+function tone(f,t,d,type,vol,f2){const o=actx.createOscillator(),g=actx.createGain(),T=actx.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,T);if(f2)o.frequency.linearRampToValueAtTime(f2,T+d);
+ g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(vol,T+.01);g.gain.setValueAtTime(vol,T+d-.03);g.gain.linearRampToValueAtTime(0,T+d);o.connect(g);g.connect(aBus());o.start(T);o.stop(T+d+.02)}
+function beep(k){try{if(!actx)return;if(actx.state==='suspended')actx.resume();k=k||ls.get('dlSom','campainha');
+ if(k==='suave')[0,.35,.7].forEach(t=>tone(880,t,.3,'sine',.5));
+ else if(k==='sirene')for(let i=0;i<3;i++){tone(650,i*.9,.45,'sawtooth',.9,1450);tone(1450,i*.9+.45,.45,'sawtooth',.9,650)}
+ else if(k==='alarme')for(let i=0;i<10;i++)tone(i%2?1320:1050,i*.2,.14,'square',.9);
+ else for(let r=0;r<2;r++)for(let i=0;i<10;i++)tone(i%2?784:1046,r*1.4+i*.1,.09,'square',.9);
+ if('vibrate'in navigator)try{navigator.vibrate([400,150,400,150,400])}catch(e){}}catch(e){}}
 let wl=null;async function wakeOn(){try{if(ls.get('onl',false)&&navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){wakeOn();onlStatus()}});
 setInterval(onlProc,15000);
