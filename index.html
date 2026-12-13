@@ -729,7 +729,7 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  ${OK.loc?`<div class="locok"><span>📍 <b>${OK.locAc>60?'Localização aproximada':'Localização enviada'}</b></span><button class="lnk" id="okLocX" style="color:var(--bad)">Tirar</button></div>${locMap(OK.loc)}${OK.locAc>60?`<p style="margin:6px 0 0;font-size:14px;color:var(--bad)">Ficou longe do exato. No iPhone: <b>Ajustes → Privacidade → Serviços de Localização → Safari → ligue “Localização Exata”</b> e toque em <button class="lnk" id="okLoc" style="color:var(--wine);font-weight:800;padding:0">tentar de novo</button>.</p>`:''}`:`<button class="btn alt" id="okLoc" style="width:100%;margin-top:8px;min-height:50px" ${locBusy?'disabled':''}>${locBusy?'Pegando a localização exata…':'📍 Enviar minha localização atual'}</button>`}
  <label class="f">CEP <small style="color:var(--mut)">(opcional)</small></label><input data-ok="cep" value="${esc(OK.cep)}" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9">${locMsg?`<p style="margin:4px 0 0;font-size:14px;color:var(--mut)">${esc(locMsg)}</p>`:''}
  <label class="f">Bairro</label>${bs.length?`<select data-ok="bairro"><option value="">Escolha o seu bairro</option>${bs.map(b=>`<option value="${esc(b.n)}" ${OK.bairro===b.n?'selected':''}>${esc(b.n)} · entrega ${+b.t?R(+b.t):'grátis'}</option>`).join('')}</select><p style="margin:4px 0 0;color:var(--mut);font-size:14px">Seu bairro não está na lista? Ainda não entregamos aí.</p>`:`<input data-ok="bairro" value="${esc(OK.bairro)}" maxlength="40">`}
- <label class="f">Rua e número</label><input data-ok="end" value="${esc(OK.end)}" autocomplete="street-address" placeholder="Ex.: Rua das Flores, 120" maxlength="120">
+ <label class="f">Rua e número <small class="req">obrigatório</small></label><input data-ok="end" value="${esc(OK.end)}" autocomplete="street-address" placeholder="Ex.: Rua das Flores, 120" maxlength="120">
  <label class="f">Complemento e ponto de referência <small style="color:var(--mut)">(opcional)</small></label><input data-ok="comp" value="${esc(OK.comp)}" placeholder="Ex.: casa azul, perto da padaria" maxlength="120">
  <label class="f">Como vai pagar? <small style="color:var(--mut)">(na entrega)</small></label><div class="seg">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-okt="${t}" class="${OK.pag===t?'on':''}">${t}</button>`).join('')}</div>
  ${OK.pag==='Dinheiro'?`<label class="f">Troco para quanto?</label><input data-ok="troco" value="${esc(OK.troco)}" inputmode="decimal" placeholder="Ex.: 50,00" ${OK.semTroco?'disabled':''}><label class="opt" style="margin-top:6px"><input type="checkbox" id="okST" ${OK.semTroco?'checked':''}><span>Não preciso de troco</span></label>`:''}
@@ -780,7 +780,9 @@ $('#mCart').addEventListener('click',async e=>{
  if(OK.nome.trim().length<2)return bad('Escreva o seu nome');
  if(tel.length<10)return bad('Escreva o telefone com DDD');
  if(!OK.bairro.trim())return bad('Escolha o bairro');
- if(OK.end.trim().length<5&&!OK.loc)return bad('Escreva a rua e o número, ou toque em “Enviar minha localização atual”');
+ {const en=OK.end.trim(),foc=()=>{const el=$('#mCart [data-ok="end"]');if(el){el.scrollIntoView({block:'center'});el.focus();el.setSelectionRange(el.value.length,el.value.length)}};
+  if(!/[a-zà-ú]{3}/i.test(en)){foc();return bad('Escreva o nome da rua, ou toque em “Enviar minha localização atual”')}
+  if(!/\d/.test(en.replace(/^.*?(rua|av\.?|avenida|travessa|alameda|estrada|rodovia)\s+\d+\s*(de\s+\w+)?/i,m=>m.replace(/\d/g,'')))&&!/\bs\s*\/?\s*n\b|sem\s+n[uú]mero/i.test(en)){foc();return bad('Coloque o número da casa (se não tiver, escreva “s/n”)')}}
  if(!OK.pag)return bad('Escolha como vai pagar');
  if(OK.pag==='Dinheiro'&&!OK.semTroco&&!(num(OK.troco)>=tot))return bad('Troco para quanto? (ou marque “Não preciso de troco”)');
  const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
