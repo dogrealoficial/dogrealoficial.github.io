@@ -104,6 +104,8 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt{display:flex;align-items:center;gap:12px;min-height:50px;border-bottom:1px solid var(--line);cursor:pointer}
 .opt input{width:22px;min-height:22px;height:22px;accent-color:var(--wine);flex:none}
 .opt span{flex:1}
+.locok{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(29,143,78,.1);color:var(--ok)}
+.maplink{display:inline-block;margin-top:4px;padding:6px 12px;border-radius:999px;background:var(--wine);color:#fff!important;font-weight:700;text-decoration:none}
 .sabg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:6px}
 .sab{position:relative;min-height:84px;border-radius:16px;border:3px solid var(--line);background:none;font:inherit;font-size:18px;font-weight:800;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 6px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
 .sab i{width:26px;height:26px;border-radius:50%;background:var(--sc)}
@@ -244,9 +246,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ostep.now{color:var(--ink);background:var(--soft)}.ostep.now i{background:var(--wine);color:#fff}
 .pill.alert{background:#fec919!important;color:#3a0000!important;animation:pul 1s infinite}
 @keyframes pul{50%{transform:scale(1.06)}}
-.qbig{display:flex;align-items:center;gap:6px;flex:none;margin:5px 0}
+.qbig{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;flex:none;margin:5px 0}
 .qbig button{width:54px;height:54px;border:2px solid var(--line);border-radius:12px;background:var(--card);font:700 28px Rubik,system-ui,sans-serif;color:var(--wine);cursor:pointer}
-.qbig button:first-child{background:var(--wine);border-color:var(--wine);color:#fff}
+.qbig button[data-d="1"]{background:var(--wine);border-color:var(--wine);color:#fff}
 .qbig button:active{transform:scale(.95)}
 .qbig b{min-width:36px;text-align:center;font-size:22px}
 .qbig b.z{color:var(--mut)}
@@ -572,7 +574,7 @@ function openProd(id,mode,ei){
  const dv=mode==='pdv'&&T.tipo==='Para viagem';
  const pv=mode==='pdv'&&!old,cm=mode==='cli';
  cur={p,mode,ei,loja:cm?0:old?(old.loja??old.qty):(pv||dv?0:1),via:cm?(old?old.qty:1):old?(old.via||0):(pv?0:dv?1:0),ad:addsOf(p.cat).map(x=>old?old.adds.filter(a=>a===x[0]).length:0),rm:new Set(old?.sem||[]),ch:old?.ch||''};
- const ad=addsOf(p.cat),ing=(p.ingr||'').split(',').map(s=>s.trim().replace(/^./,c=>c.toUpperCase())).filter(Boolean);
+ const ad=addsOf(p.cat),ing=(p.ingr||'').split(',').map(s=>s.trim().replace(/^./,c=>c.toUpperCase())).filter(x=>x&&!/^p(ão|ao|ães|aes)$/i.test(x));
  $('#mProd').innerHTML=`<div class="top"><h2>${esc(p.nome)}</h2>${X}</div>
   ${mode==='cli'?`<div class="mpic">${picOf(p)}</div>`:''}
   <p style="color:var(--mut);margin:6px 0 4px">${esc(p.desc)}</p><b class="money" style="color:var(--wine2);font-size:19px">${R(p.preco)}</b>
@@ -673,11 +675,16 @@ async function pubLoad(force){if(!force&&Date.now()-PUB.at<8000)return;PUB.at=Da
  try{pubMenu(await fsGet('publico/cardapio'))}catch(e){}
  try{pubSt(await fsGet('publico/status'))}catch(e){PUB.aberto=e.message==='http 404'?false:null}
  if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
-const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'',troco:'',semTroco:false},ls.get('onlCk',{}));
+const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'',troco:'',semTroco:false,loc:'',locAc:0},ls.get('onlCk',{}));
 const okPagReset=()=>{OK.pag='';OK.troco='';OK.semTroco=false;ls.set('onlCk',OK)};
 const bairros=()=>(D.bairros||[]).filter(b=>b.n);
 const onlTaxa=()=>{const b=bairros().find(x=>x.n===OK.bairro);return b?+b.t||0:0};
-let onlSending=false,onlPoll=0;
+let onlSending=false,onlPoll=0,locBusy=false;
+// endereço com link do mapa (localização enviada pelo cliente)
+const MAPRE=/\s*\|?\s*Mapa:\s*(https:\/\/maps\.google\.com\/\?q=[-0-9.,]+)/;
+const endTxt=e=>String(e||'').replace(MAPRE,'').trim();
+const endMap=e=>{const m=String(e||'').match(MAPRE);return m?m[1]:''};
+const endHtml=e=>{const u=endMap(e);return esc(endTxt(e))+(u?` <a class="maplink" href="${esc(u)}" target="_blank" rel="noopener">📍 Abrir no mapa</a>`:'')};
 const onlOk=i=>cliP(prod(i.pid))&&!escOff(prod(i.pid),i.ch);
 function renderOnl(){const last=ls.get('lastOnl',null);
  if(!cart.length&&last&&Date.now()-last.at<4*3600000)return renderOnlSt(last);
@@ -690,6 +697,7 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  <label class="f">Telefone (WhatsApp)</label><input data-ok="tel" value="${esc(OK.tel)}" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" maxlength="20">
  <label class="f">Bairro</label>${bs.length?`<select data-ok="bairro"><option value="">Escolha o seu bairro</option>${bs.map(b=>`<option value="${esc(b.n)}" ${OK.bairro===b.n?'selected':''}>${esc(b.n)} · entrega ${+b.t?R(+b.t):'grátis'}</option>`).join('')}</select><p style="margin:4px 0 0;color:var(--mut);font-size:14px">Seu bairro não está na lista? Ainda não entregamos aí.</p>`:`<input data-ok="bairro" value="${esc(OK.bairro)}" maxlength="40">`}
  <label class="f">Rua e número</label><input data-ok="end" value="${esc(OK.end)}" autocomplete="street-address" placeholder="Ex.: Rua das Flores, 120" maxlength="120">
+ ${OK.loc?`<div class="locok"><span>📍 <b>Localização enviada</b>${OK.locAc?` <small>(precisão de uns ${OK.locAc} m)</small>`:''}</span><button class="lnk" id="okLocX" style="color:var(--bad)">Tirar</button></div>`:`<button class="btn alt" id="okLoc" style="width:100%;margin-top:8px;min-height:50px">${locBusy?'Pegando a sua localização…':'📍 Enviar minha localização atual'}</button>`}
  <label class="f">Complemento e ponto de referência <small style="color:var(--mut)">(opcional)</small></label><input data-ok="comp" value="${esc(OK.comp)}" placeholder="Ex.: casa azul, perto da padaria" maxlength="120">
  <label class="f">Como vai pagar? <small style="color:var(--mut)">(na entrega)</small></label><div class="seg">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-okt="${t}" class="${OK.pag===t?'on':''}">${t}</button>`).join('')}</div>
  ${OK.pag==='Dinheiro'?`<label class="f">Troco para quanto?</label><input data-ok="troco" value="${esc(OK.troco)}" inputmode="decimal" placeholder="Ex.: 50,00" ${OK.semTroco?'disabled':''}><label class="opt" style="margin-top:6px"><input type="checkbox" id="okST" ${OK.semTroco?'checked':''}><span>Não preciso de troco</span></label>`:''}
@@ -717,6 +725,10 @@ $('#mCart').addEventListener('input',e=>{const k=e.target.dataset.ok;if(!k)retur
 $('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'&&e.target.tagName==='SELECT'){OK.bairro=e.target.value;ls.set('onlCk',OK);renderOnl()}if(e.target.id==='okST'){OK.semTroco=e.target.checked;ls.set('onlCk',OK);renderOnl()}});
 $('#mCart').addEventListener('click',async e=>{
  const t=e.target.closest('[data-okt]');if(t){OK.pag=t.dataset.okt;ls.set('onlCk',OK);return renderOnl()}
+ if(e.target.id==='okLocX'){OK.loc='';OK.locAc=0;ls.set('onlCk',OK);return renderOnl()}
+ if(e.target.id==='okLoc'){if(locBusy)return;if(!navigator.geolocation)return toast('Este celular não deixou pegar a localização. Escreva o endereço.');
+  locBusy=true;renderOnl();navigator.geolocation.getCurrentPosition(pos=>{locBusy=false;OK.loc=pos.coords.latitude.toFixed(6)+','+pos.coords.longitude.toFixed(6);OK.locAc=Math.round(pos.coords.accuracy||0);ls.set('onlCk',OK);renderOnl();toast('Localização enviada')},
+   err=>{locBusy=false;renderOnl();toast(err.code===1?'Você não permitiu a localização. Para liberar: Ajustes → Safari → Localização. Ou escreva o endereço.':'Não deu para pegar a localização. Tente de novo ou escreva o endereço.')},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});return}
  if(e.target.id==='okNovo'){ls.set('lastOnl',null);return renderOnl()}
  if(e.target.id==='okClr')return ask('Tirar todos os itens da sacola?','Esvaziar',()=>{cart=[];ls.set('cart',cart);okPagReset();renderBag();renderOnl();open('ovCart');toast('Sacola vazia')},true);
  if(e.target.id==='okInd'){cart=cart.filter(onlOk);ls.set('cart',cart);renderBag();renderOnl();return toast('Pronto, tiramos da sacola')}
@@ -728,15 +740,15 @@ $('#mCart').addEventListener('click',async e=>{
  if(OK.nome.trim().length<2)return bad('Escreva o seu nome');
  if(tel.length<10)return bad('Escreva o telefone com DDD');
  if(!OK.bairro.trim())return bad('Escolha o bairro');
- if(OK.end.trim().length<5)return bad('Escreva a rua e o número');
+ if(OK.end.trim().length<5&&!OK.loc)return bad('Escreva a rua e o número, ou toque em “Enviar minha localização atual”');
  if(!OK.pag)return bad('Escolha como vai pagar');
  if(OK.pag==='Dinheiro'&&!OK.semTroco&&!(num(OK.troco)>=tot))return bad('Troco para quanto? (ou marque “Não preciso de troco”)');
  const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
- const data={at:Date.now(),nome:OK.nome.trim().slice(0,50),tel:OK.tel.trim().slice(0,20),bairro:OK.bairro.trim().slice(0,40),end:(OK.end.trim()+(OK.comp.trim()?' - '+OK.comp.trim():'')).slice(0,250),
+ const data={at:Date.now(),nome:OK.nome.trim().slice(0,50),tel:OK.tel.trim().slice(0,20),bairro:OK.bairro.trim().slice(0,40),end:((OK.end.trim()+(OK.comp.trim()?' - '+OK.comp.trim():'')).slice(0,OK.loc?195:250)+(OK.loc?' | Mapa: https://maps.google.com/?q='+OK.loc:'')).trim().slice(0,250),
   taxa:tx,pag:OK.pag,troco:OK.pag==='Dinheiro'&&!OK.semTroco?num(OK.troco):0,sub,total:tot,st:'novo',
   items:cart.slice(0,40).map(i=>({pid:i.pid,nome:i.nome,qty:i.qty,preco:i.preco,ch:i.ch||'',adds:i.adds||[],sem:i.sem||[],obs:i.obs||''}))};
  onlSending=true;renderOnl();
- try{await fsCreate('online',id,data);ls.set('lastOnl',{id,at:Date.now(),total:tot,pag:OK.pag,st:'novo'});setTimeout(onlCheck,4000);okPagReset();cart=[];ls.set('cart',cart);renderBag();onlSending=false;renderOnl()}
+ try{await fsCreate('online',id,data);ls.set('lastOnl',{id,at:Date.now(),total:tot,pag:OK.pag,st:'novo'});setTimeout(onlCheck,4000);okPagReset();OK.loc='';OK.locAc=0;ls.set('onlCk',OK);cart=[];ls.set('cart',cart);renderBag();onlSending=false;renderOnl()}
  catch(err){onlSending=false;renderOnl();toast(/http/.test(err.message)?'Não deu para enviar. Tente de novo em instantes.':'Sem internet. Confira a conexão e tente de novo.')}});
 
 /* ======================= BALCÃO ======================= */
@@ -1069,7 +1081,7 @@ const wrap=(t,ind)=>{const out=[];let c='';plain(t).split(' ').forEach(w=>{if((i
 function ticketLines(o){
  const pr=cfg.prices==='1',L=[],ln='-'.repeat(W());
  L.push('@C@BDOG REAL','@C@BPEDIDO #'+pad(o.n),'@C@B'+plain(o.tipo.toUpperCase()+(o.cli?' - '+(o.tipo==='Mesa'?'MESA ':'')+o.cli:'')));
- o.online&&L.push('@C@B*** PEDIDO PELO SITE ***');o.tel&&L.push('@BTel: '+plain(o.tel));o.end&&L.push(...wrap('Entrega: '+o.end,''));o.bairro&&L.push('@BBairro: '+plain(o.bairro));
+ o.online&&L.push('@C@B*** PEDIDO PELO SITE ***');o.tel&&L.push('@BTel: '+plain(o.tel));o.end&&L.push(...wrap('Entrega: '+(endTxt(o.end)||'(ver localizacao)'),''));o.end&&endMap(o.end)&&L.push('@BCliente mandou a LOCALIZACAO','(abrir no tablet: Abrir no mapa)');o.bairro&&L.push('@BBairro: '+plain(o.bairro));
  L.push('@C'+new Date(o.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));o.func&&L.push('@CAtendente: '+plain(o.func));L.push(ln);
  const item=(i,q)=>{L.push('@B'+(pr?two(q+'x '+i.nome,R(i.preco*q)):plain(q+'x '+i.nome)));
   i.ch&&L.push('   > '+plain(i.ch.toUpperCase()));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),'   '));
@@ -1491,7 +1503,7 @@ function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
 function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').slice(-8).reverse();
  return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
-  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${esc(d.end||'')}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
+  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${endHtml(d.end)}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
  <h3 style="margin:16px 0 0">Em andamento (${and.length})</h3>
@@ -1674,7 +1686,7 @@ $('#pnPg').addEventListener('click',e=>{
  const ld=e.target.closest('[data-ld]');if(ld){PN.ld=ld.dataset.ld;return pnRender()}
  const po=e.target.closest('[data-po]');if(po){const o=PN.ped.find(x=>x.dev+'_'+x.id===po.dataset.po);if(!o)return;
   delete $('#mA').dataset.onl;$('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${new Date(o.at).toLocaleString('pt-BR')} · ${esc(o.loja||'')}${o.func?' · atendido por <b>'+esc(o.func)+'</b>':''}</p>
-  ${o.end?`<p style="margin:8px 0 0">🛵 <b>${esc(o.cli||'')}</b> · ${esc(o.tel||'')}<br>${esc(o.end)}${o.bairro?' · <b>'+esc(o.bairro)+'</b>':''}${o.troco?'<br>Troco para '+R(o.troco):''}</p>`:''}
+  ${o.end?`<p style="margin:8px 0 0">🛵 <b>${esc(o.cli||'')}</b> · ${esc(o.tel||'')}<br>${endHtml(o.end)}${o.bairro?' · <b>'+esc(o.bairro)+'</b>':''}${o.troco?'<br>Troco para '+R(o.troco):''}</p>`:''}
   ${o.cancel?`<div class="closed"><span>Cancelado${o.cancelPor?' por '+esc(o.cancelPor):''}${o.cancelAt?' às '+hm(o.cancelAt):''}</span></div>`:''}
   ${o.items.map(i=>`<div class="it"><div class="t"><b>${i.qty}x ${esc(i.nome)}</b><small>${itemSub(i)}</small></div><span class="money">${R(i.preco*i.qty)}</span></div>`).join('')}
   ${o.desc?`<div class="tot"><span>Desconto${o.descMot?' ('+esc(o.descMot)+')':''}${o.descPor?' · autorizado por <b>'+esc(o.descPor)+'</b>':''}</span><span class="money down">− ${R(o.desc)}</span></div>`:''}
