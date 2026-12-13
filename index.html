@@ -323,6 +323,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <button class="pill" id="onlPill" style="display:none"></button>
       <button class="pill" id="bkPill" style="display:none;background:#fff;color:#c0261b"></button>
       <button class="pill w" id="prBtn"><i class="dot" id="prDot"></i><span id="prTxt">Conectar impressora</span></button>
+      <button class="pill w" id="prBtnD" style="display:none"><i class="dot" id="prDotD"></i><span id="prTxtD">🖨 Delivery</span></button>
     </div>
     <nav class="tabs" id="tabs">
       <a href="#balcao" data-t="balcao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16l-1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Balcão</a>
@@ -815,7 +816,7 @@ $('#mCart').addEventListener('click',async e=>{
 /* ======================= BALCÃO ======================= */
 let T={items:[],tipo:'Consumir na loja',cli:'',end:'',pag:'Pix',rec:''},pCat=null;
 const todayOrders=()=>ORD.filter(o=>dkey(o.at)===dkey(Date.now()));
-const nextNum=()=>todayOrders().reduce((m,o)=>Math.max(m,o.n),0)+1;
+const nextNum=on=>todayOrders().filter(o=>!!o.online===!!on).reduce((m,o)=>Math.max(m,o.n),0)+1;
 const lowOf=p=>Object.entries(p.usa||{}).some(([id,q])=>{const e=est(id);return e&&q>0&&e.qtd<q});
 function renderPdv(){
  const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id&&p.ativo));if(!cs.find(c=>c.id===pCat))pCat=cs[0]?.id;
@@ -890,7 +891,7 @@ $('#pPrint').onclick=()=>finishPrint(T);
 $('#mvBal').onclick=()=>mvModal('ret');
 $('#histBtn').onclick=()=>{renderHist();open('ovA')};
 function renderHist(){
- const h=todayOrders().slice().reverse(),ok=h.filter(o=>!o.cancel);
+ const h=todayOrders().filter(o=>!o.online).reverse(),ok=h.filter(o=>!o.cancel);
  delete $('#mA').dataset.onl;$('#mA').innerHTML=`<div class="top"><h2>Pedidos de hoje</h2>${X}</div>
  ${FUNCS.length&&FN?(()=>{const m=ok.filter(o=>o.func===FN.nome);return`<div class="tot big" style="margin-top:8px"><span>Suas vendas: ${m.length} pedido${m.length===1?'':'s'}</span><span class="money">${R(m.reduce((s,o)=>s+o.total,0))}</span></div>`})():`<div class="tot big" style="margin-top:8px"><span>${ok.length} pedido${ok.length===1?'':'s'}</span><span class="money">${R(ok.reduce((s,o)=>s+o.total,0))}</span></div>`}
  ${h.map(o=>`<div class="it" style="${o.cancel?'opacity:.5':''}"><div class="t"><b>#${pad(o.n)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · CANCELADO':''}</b><small>${hm(o.at)} · ${esc(o.pag)} · ${o.items.map(x=>x.qty+'x '+esc(x.nome)).join(', ')}</small><span class="money">${R(o.total)}</span></div>
@@ -920,7 +921,8 @@ function cxRes(c){
  const os=ORD.filter(o=>o.cx===c.id&&!o.cancel),pay={Pix:0,'Cartão':0,Dinheiro:0};
  os.forEach(o=>pay[o.pag]=(pay[o.pag]||0)+o.total);
  const sang=c.movs.filter(m=>m.t==='ret').reduce((s,m)=>s+m.v,0),sup=c.movs.filter(m=>m.t==='ref').reduce((s,m)=>s+m.v,0);
- return{n:os.length,pay,total:os.reduce((s,o)=>s+o.total,0),sang,sup,esperado:c.troco+pay.Dinheiro+sup-sang};
+ const dl=os.filter(o=>o.online);
+ return{n:os.length,dn:dl.length,dt:dl.reduce((s,o)=>s+o.total,0),pay,total:os.reduce((s,o)=>s+o.total,0),sang,sup,esperado:c.troco+pay.Dinheiro+sup-sang};
 }
 function cxPill(){bkPill();$('#cxDot').className='dot '+(CX?'ok':'no');$('#cxTxt').textContent=CX?'Caixa aberto':'Caixa fechado'}
 let cxDraft='';
@@ -1114,20 +1116,25 @@ $('#rpPg').addEventListener('click',async e=>{
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){$('#mB').innerHTML=`<div class="top"><h2>Copie o texto abaixo</h2>${X}</div><textarea style="min-height:240px;margin-top:12px" readonly>${esc(t)}</textarea>`;open('ovB');$('#mB textarea').select()}}
 
 /* ======================= IMPRESSORA (ESC/POS via Bluetooth) ======================= */
-const bt={dev:null,ch:null};
+const bt={dev:null,ch:null},btD={dev:null,ch:null};
+// k='d': impressora do delivery. No aparelho em modo delivery, a única impressora dele já é a do delivery.
+const PR=k=>k==='d'&&!delMode()?btD:bt;
 const SVC=['000018f0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ae30-0000-1000-8000-00805f9b34fb','0000ff80-0000-1000-8000-00805f9b34fb'];
-function prUI(){$('#prDot').className='dot '+(bt.ch?'ok':'');$('#prTxt').textContent=bt.ch?'Impressora conectada':'Conectar impressora'}
-async function connectPrinter(){
+function prUI(){const dm=delMode(),two=!dm&&ls.get('onl',false);$('#prDot').className='dot '+(bt.ch?'ok':'');
+ $('#prTxt').textContent=two?'🖨 Balcão':(dm?'Impressora delivery':'Impressora')+(bt.ch?' conectada':': conectar');
+ const d=$('#prBtnD');if(d){d.style.display=two?'':'none';$('#prDotD').className='dot '+(btD.ch?'ok':'')}}
+async function connectPrinter(k){const bt=PR(k),nm=bt===btD||delMode()?'Impressora do delivery':'Impressora do balcão';
  if(!navigator.bluetooth){btHelp();return false}
  try{
   if(!bt.dev)bt.dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
   bt.dev.addEventListener('gattserverdisconnected',()=>{bt.ch=null;prUI()},{once:true});
   const gs=await bt.dev.gatt.connect();bt.ch=null;
   for(const s of await gs.getPrimaryServices()){for(const c of await s.getCharacteristics()){if(c.properties.write||c.properties.writeWithoutResponse){bt.ch=c;break}}if(bt.ch)break}
-  if(!bt.ch)throw new Error('sem canal');prUI();toast('Impressora conectada');return true;
+  if(!bt.ch)throw new Error('sem canal');prUI();toast(nm+' conectada');return true;
  }catch(e){bt.dev=null;bt.ch=null;prUI();if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');return false}
 }
-$('#prBtn').onclick=()=>{if(bt.ch)ask('Desconectar a impressora?','Desconectar',()=>{bt.dev.gatt.disconnect();bt.dev=null;bt.ch=null;prUI()});else connectPrinter()};
+const prTap=k=>{const bt=PR(k);if(bt.ch)ask('Desconectar esta impressora?','Desconectar',()=>{bt.dev.gatt.disconnect();bt.dev=null;bt.ch=null;prUI()});else connectPrinter(k)};
+$('#prBtn').onclick=()=>prTap('b');$('#prBtnD').onclick=()=>prTap('d');
 function btHelp(){
  $('#mB').innerHTML=`<div class="top"><h2>Este navegador não acessa impressora Bluetooth</h2>${X}</div>
  <div class="hint" style="margin-top:12px"><p style="margin-top:0"><b>No iPad:</b> o Safari não conversa com impressoras Bluetooth. Instale o navegador gratuito <b>Bluefy</b> na App Store e abra este mesmo link por ele.</p>
@@ -1156,13 +1163,13 @@ function ticketLines(o){
  L.push((o.online?'@B':'')+'Pagamento: '+plain(o.pag)+(o.online?' (na entrega)':''));if(o.online&&o.pag==='Dinheiro')L.push('@B'+(o.troco?'Levar troco para '+R(o.troco)+' (troco '+R(o.troco-o.total)+')':'Nao precisa de troco'));return L;
 }
 function cxLines(c){const r=c.res,ln='-'.repeat(W());
- return['@C@BDOG REAL','@C@BFECHAMENTO DE CAIXA',...(c.op?['@CResponsavel: '+c.op]:[]),'@C'+new Date(c.aberto).toLocaleDateString('pt-BR')+' '+hm(c.aberto)+' - '+hm(c.fechado),ln,two('Pedidos',String(r.n)),two('Pix',R(r.pay.Pix)),two('Cartao',R(r.pay['Cartão'])),two('Dinheiro',R(r.pay.Dinheiro)),'@B'+two('TOTAL VENDIDO',R(r.total)),ln,two('Troco inicial',R(c.troco)),two('Reforcos',R(r.sup)),two('Retiradas',R(r.sang)),two('Esperado na gaveta',R(r.esperado)),two('Contado',R(c.contado)),'@B'+two(c.dif<-.009?'FALTOU':c.dif>.009?'SOBROU':'DIFERENCA',R(Math.abs(c.dif)))]}
+ return['@C@BDOG REAL','@C@BFECHAMENTO DE CAIXA',...(c.op?['@CResponsavel: '+c.op]:[]),'@C'+new Date(c.aberto).toLocaleDateString('pt-BR')+' '+hm(c.aberto)+' - '+hm(c.fechado),ln,two('Pedidos',String(r.n)),...(r.dn?[two('  Balcao ('+(r.n-r.dn)+')',R(r.total-r.dt)),two('  Delivery ('+r.dn+')',R(r.dt))]:[]),two('Pix',R(r.pay.Pix)),two('Cartao',R(r.pay['Cartão'])),two('Dinheiro',R(r.pay.Dinheiro)),'@B'+two('TOTAL VENDIDO',R(r.total)),ln,two('Troco inicial',R(c.troco)),two('Reforcos',R(r.sup)),two('Retiradas',R(r.sang)),two('Esperado na gaveta',R(r.esperado)),two('Contado',R(c.contado)),'@B'+two(c.dif<-.009?'FALTOU':c.dif>.009?'SOBROU':'DIFERENCA',R(Math.abs(c.dif)))]}
 function escpos(lines){
  const b=[0x1b,0x40,0x1b,0x74,0x00];
  lines.forEach(l=>{let c=false,bo=false;while(/^@[CB]/.test(l)){l[1]==='C'?c=true:bo=true;l=l.slice(2)}
   b.push(0x1b,0x61,c?1:0,0x1b,0x45,bo?1:0,0x1d,0x21,bo&&c?0x11:(bo?0x01:0));for(const ch of plain(l))b.push(ch.charCodeAt(0)&0x7f);b.push(0x0a)});
  b.push(0x1b,0x61,0,0x1d,0x21,0,0x1b,0x45,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
-async function printLines(lines,copies){
+async function printLines(lines,copies,k){const bt=PR(k);
  if(!bt.ch)throw new Error('desconectada');const data=escpos(lines),N=100;
  for(let k=0;k<copies;k++)for(let i=0;i<data.length;i+=N){const part=data.slice(i,i+N);
   bt.ch.properties.writeWithoutResponse?await bt.ch.writeValueWithoutResponse(part):await bt.ch.writeValue(part);await new Promise(r=>setTimeout(r,25))}}
@@ -1538,7 +1545,7 @@ function renderOnlBox(){const b=$('#onlBox');if(!b)return;const on=ls.get('onl',
 $('#onlBox').addEventListener('click',e=>{
  if(e.target.id==='onlCp')copyText(onlLink(),'Link copiado: cole na bio do Instagram');
  if(e.target.id==='onlTg'){const on=!ls.get('onl',false);ls.set('onl',on);ev('online',on?`Pedidos do site ligados no aparelho “${CL.nome}”`:`Pedidos do site desligados no aparelho “${CL.nome}”`);
-  if(on){onlStart();pushCfg();wakeOn();toast('Pronto: os pedidos do site vão chegar aqui')}else{onlStop();$('#onlPill').style.display='none';toast('Pedidos do site desligados aqui')}onlStatus();renderOnlBox()}});
+  if(on){onlStart();pushCfg();wakeOn();toast('Pronto: os pedidos do site vão chegar aqui')}else{onlStop();$('#onlPill').style.display='none';toast('Pedidos do site desligados aqui')}onlStatus();renderOnlBox();prUI()}});
 let onlUn=null;const ONLP={};
 $('#onlPill').onclick=()=>onlList();
 function onlStart(){if(onlUn||!CL.on||!clU||!apps.loja||!ls.get('onl',false))return;const c=apps.loja;
@@ -1641,19 +1648,19 @@ const onlClick=async e=>{
   a.disabled=true;a.textContent='Imprimindo…';
   const items=(d.items||[]).slice(0,40).map(it=>{const q=Math.max(1,Math.min(50,Math.round(+it.qty||1)));return{pid:String(it.pid||''),nome:String(it.nome||'Item').slice(0,60),preco:onlUnit(it),qty:q,loja:0,via:q,ch:String(it.ch||'').slice(0,60),adds:(it.adds||[]).map(String).slice(0,30),sem:(it.sem||[]).map(String).slice(0,20),obs:String(it.obs||'').slice(0,140)}});
   const b=(D.bairros||[]).find(x=>x.n===d.bairro),taxa=b?+b.t||0:0,sub=sum(items);
-  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
+  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(1),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
    pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:who()||'Site',online:true,onlId:id,onlSt:'aceito'};
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
   ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSet(id,{st:'aceito',n:o.n});
   ev('venda',`Aceitou o pedido do site #${pad(o.n)} · ${o.cli} · ${o.bairro} · ${o.pag} · ${itemsTxt(o.items)}`,o.total);
-  let pr=false;if(bt.ch||await connectPrinter()){try{await printLines(ticketLines(o),+cfg.copies||1);pr=true}catch(err){}}
+  let pr=false;if(PR('d').ch||await connectPrinter('d')){try{await printLines(ticketLines(o),+cfg.copies||1,'d');pr=true}catch(err){}}
   toast(pr?`Pedido #${pad(o.n)} aceito e impresso`:`Pedido #${pad(o.n)} aceito, mas não imprimiu. Use “Reimprimir”.`);if(!pr)ev('falha',`O pedido do site #${pad(o.n)} não imprimiu`);
   refresh();onlProc();return onlList()}
  if(rj){const id=rj.dataset.or,d=ONLP[id];if(!d)return;ask(`Recusar o pedido de ${d.nome}? O cliente vai ver que a loja não pôde aceitar.`,'Recusar',()=>{
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];onlSet(id,{st:'recusado'});ev('online',`Recusou o pedido do site de ${d.nome} (${d.bairro}, ${R(d.total||0)})`);onlProc();onlList()},true)}
  if(nx){const o=ORD.find(x=>x.id===nx.dataset.on);if(!o)return;o.onlSt=o.onlSt==='aceito'?'preparo':'saiu';if(o.onlSt==='saiu')o.saiuAt=Date.now();sv.ord();syncOrder(o);onlSet(o.onlId,{st:o.onlSt});
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}): ${ONLST[o.onlSt]}`);toast(`#${pad(o.n)}: ${ONLST[o.onlSt]}`);onlProc();onlList()}
- if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso')}catch(err){toast('Falha ao imprimir')}}};
+ if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!PR('d').ch&&!(await connectPrinter('d')))return;try{await printLines(ticketLines(o),1,'d');toast('Reimpresso na impressora do delivery')}catch(err){toast('Falha ao imprimir')}}};
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
 $('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}});
 $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;renderDel()}
