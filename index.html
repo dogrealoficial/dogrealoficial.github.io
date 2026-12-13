@@ -625,9 +625,11 @@ const pubMenu=c=>{if(c&&c.menuJ&&!isLoja()){try{const m=JSON.parse(c.menuJ);if(m
 const pubSt=st=>{PUB.st=st;PUB.aberto=!!(st&&st.aberto)&&Math.abs(Date.now()-st.at)<6*60000};
 function pubDraw(){if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
 // ao vivo: pausou/despausou ou abriu/fechou na loja, o cardápio do cliente muda na hora
-let pubOn=false;async function pubLive(){if(pubOn||isLoja())return;pubOn=true;
+let pubOn=false;async function pubLive(){if(pubOn)return;pubOn=true;
  try{const c=await fbApp('pub');
-  c.F.onSnapshot(c.F.doc(c.db,'publico','cardapio'),x=>{pubMenu(x.data());PUB.live=Date.now();pubDraw()},()=>{pubOn=false;PUB.live=0});
+  c.F.onSnapshot(c.F.doc(c.db,'publico','cardapio'),x=>{const d=x.data();
+   if(isLoja()){if(d&&d.menuJ&&d.at>cfgAt){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D);cfgAt=d.at;ls.set('cfgAt',cfgAt);const h=location.hash;if(h===''||h==='#')pubDraw();else if(h==='#balcao'&&!$('#ovProd').classList.contains('on'))renderPdv()}}catch(e){}}return}
+   pubMenu(d);PUB.live=Date.now();pubDraw()},()=>{pubOn=false;PUB.live=0});
   c.F.onSnapshot(c.F.doc(c.db,'publico','status'),x=>{pubSt(x.data()||null);pubDraw()},()=>{})}catch(e){pubOn=false}}
 setInterval(()=>{if(PUB.st){const was=PUB.aberto;pubSt(PUB.st);if(was!==PUB.aberto)pubDraw()}},30000);
 async function pubLoad(force){if(!force&&Date.now()-PUB.at<8000)return;PUB.at=Date.now();pubLive();
@@ -1276,7 +1278,7 @@ function clPill(){const b=$('#clPill');if(!b)return;if(!CL.on){b.style.display='
  if($('#clBox')&&location.hash==='#admin'&&!$('#clBox').contains(document.activeElement))renderCl()}
 $('#clPill').onclick=()=>location.hash='#admin';
 async function clStart(){if(!CL.on||clL)return;try{const c=await fbApp('loja');if(clL)return;clL=true;
- c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen();onlStart();esqListen()}})}catch(e){setTimeout(clStart,30000)}}
+ c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen();onlStart();esqListen();pubLive()}})}catch(e){setTimeout(clStart,30000)}}
 addEventListener('online',()=>{if(!clL)clStart();flush()});
 setInterval(()=>{if(CL.on){if(pend())flush();syncLoja()}},5*60000);
 function ev(tipo,txt,val,fu){if(!CL.on)return;const at=Date.now(),id=DEV+'_'+at.toString(36)+Math.random().toString(36).slice(2,5);
@@ -1450,7 +1452,7 @@ function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
 function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').slice(-8).reverse();
  return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
-  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${esc(d.end||'')}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}
+  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${esc(d.end||'')}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>{const p=prod(i.pid);return!p||!p.ativo}).map(i=>i.nome))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
  <h3 style="margin:16px 0 0">Em andamento (${and.length})</h3>
