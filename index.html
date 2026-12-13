@@ -1549,10 +1549,10 @@ function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
  <h3 style="margin:16px 0 0">Em andamento (${and.length})</h3>
- ${and.length?and.map(o=>onlCard(o,`<div class="tot" style="margin:0"><b style="font-size:18px">#${pad(o.n)} · ${esc(o.cli)}</b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
+ ${and.length?and.map(o=>onlCard(o,`<div class="tot" style="margin:0"><b style="font-size:18px;cursor:pointer" data-od="${esc(o.id)}" role="button">#${pad(o.n)} · <u>${esc(o.cli)}</u> <small style="color:var(--wine)">📍 ver</small></b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
   <p style="margin:2px 0 8px;color:var(--mut)">${esc(o.bairro||'')} · ${R(o.total)} · ${esc(o.pag)}</p>${onlItems(o.items)}
   <div class="row"><button class="lnk" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`)).join(''):'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}
- ${sai.length?`<h3 style="margin:16px 0 4px">Saíram para entrega</h3>`+sai.map(o=>`<div class="tot"><span>#${pad(o.n)} · ${esc(o.cli)} · ${esc(o.bairro||'')}</span><span class="money">${R(o.total)}</span></div>`).join(''):''}`;}
+ ${sai.length?`<h3 style="margin:16px 0 4px">Saíram para entrega</h3>`+sai.map(o=>`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:48px;align-items:center"><span>#${pad(o.n)} · <u>${esc(o.cli)}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small></span><span class="money">${R(o.total)}</span></div>`).join(''):''}`;}
 const isDel=()=>location.hash==='#delivery';
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
 const delMode=()=>ls.get('modo','')==='delivery';
@@ -1578,7 +1578,17 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
    <button class="btn ${ab?'ghost':'gold'}" id="dlAb" style="flex:none;min-height:50px">${ab?'Fechar para pedidos':'Abrir para pedidos'}</button></div>`:CX?'':'<div class="closed" style="margin-bottom:12px"><span>Caixa fechado: os clientes veem a loja <b>fechada</b>. Abra o caixa para receber pedidos.</span><button id="dlCx">Abrir caixa</button></div>'}
   <h2 style="margin:4px 0 0">🛵 Pedidos do site</h2>${onlBody()}
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`}
+// detalhes do pedido do site: endereço, mapinha, telefone (também depois que saiu para entrega)
+function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.tel||'').replace(/\D/g,'');
+ $('#mB').innerHTML=`<div class="top"><h2>#${pad(o.n)} · ${esc(o.cli||'')}</h2>${X}</div>
+ <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>
+ <h3 style="margin:14px 0 4px">Endereço</h3><p style="margin:0;font-size:18px">${esc(endTxt(o.end)||'(só a localização)')}${o.bairro?'<br><b>'+esc(o.bairro)+'</b>':''}</p>
+ ${q?locMap(q).replace('id="locMap"','')+`<a class="btn gold" href="${esc(u)}" target="_blank" rel="noopener" style="width:100%;margin-top:10px;min-height:52px;display:flex;align-items:center;justify-content:center;text-decoration:none">📍 Abrir no mapa (rota)</a>`:'<p style="margin:8px 0 0;color:var(--mut)">O cliente não mandou a localização.</p>'}
+ ${tel?`<h3 style="margin:16px 0 4px">Telefone</h3><div class="row"><a class="btn alt" href="tel:${esc(tel)}" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">📞 Ligar</a><a class="btn alt" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(o.tel)}</p>`:''}
+ <h3 style="margin:16px 0 4px">Pedido</h3>${onlItems(o.items||[])}
+ <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB')}
 const onlClick=async e=>{
+ {const od=e.target.closest('[data-od]');if(od){const o=ORD.find(x=>x.id===od.dataset.od);if(o)onlDet(o);return}}
  const a=e.target.closest('[data-oa]'),rj=e.target.closest('[data-or]'),nx=e.target.closest('[data-on]'),rp=e.target.closest('[data-orp]');
  if(a){const id=a.dataset.oa,d=ONLP[id];if(!d)return;if(!CX&&!delMode()){close('ovA');return openCaixa(true)}if(needFn())return;
   a.disabled=true;a.textContent='Imprimindo…';
