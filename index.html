@@ -108,6 +108,10 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .sab{position:relative;min-height:84px;border-radius:16px;border:3px solid var(--line);background:none;font:inherit;font-size:18px;font-weight:800;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 6px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
 .sab i{width:26px;height:26px;border-radius:50%;background:var(--sc)}
 .sab.on{border-color:var(--sc);background:var(--sc);color:#fff}.sab.on i{background:#fff;box-shadow:inset 0 0 0 7px var(--sc)}
+.sab.off{opacity:.38;text-decoration:line-through}.sab small{font-size:13px;font-weight:700;color:var(--bad);text-decoration:none}.chq.off{opacity:.45}
+.popts{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px}
+.popt{min-height:46px;padding:0 14px;border-radius:999px;border:2px solid var(--ok);background:none;font:inherit;font-weight:700;font-size:15px;color:inherit;cursor:pointer;touch-action:manipulation}
+.popt.off{border-color:var(--bad);background:var(--bad);color:#fff;text-decoration:line-through}
 .sab.on::after{content:'✓';position:absolute;top:6px;right:10px;font-size:18px}
 .chq{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 4px;font:inherit;color:inherit;text-align:left;min-height:56px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .chq .rdo{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut);flex:none;position:relative}
@@ -540,7 +544,9 @@ const picOf=p=>p.img?`<img src="${esc(p.img)}" alt="">`:p.cat==='bebidas'?DRINK:
 /* ======================= CARDÁPIO DO CLIENTE ======================= */
 let cart=ls.get('cart',[]);
 // no site do cliente (delivery) não aparece o que é só para consumir na loja
-const cliP=p=>!!(p&&p.ativo&&!p.soLoja);
+// opção pausada (ex.: Fanta Uva acabou): p.escOff = ['Fanta Uva']
+const escOff=(p,o)=>!!(p&&(p.escOff||[]).includes(o)),escOk=p=>!(p&&p.esc&&p.esc.length)||p.esc.some(o=>!escOff(p,o));
+const cliP=p=>!!(p&&p.ativo&&!p.soLoja&&escOk(p));
 function renderMenu(){
  const L=D.loja;
  $('#hSlogan').textContent=L.slogan||'Dog Real';
@@ -570,7 +576,7 @@ function openProd(id,mode,ei){
  $('#mProd').innerHTML=`<div class="top"><h2>${esc(p.nome)}</h2>${X}</div>
   ${mode==='cli'?`<div class="mpic">${picOf(p)}</div>`:''}
   <p style="color:var(--mut);margin:6px 0 4px">${esc(p.desc)}</p><b class="money" style="color:var(--wine2);font-size:19px">${R(p.preco)}</b>
-  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="sabg">${p.esc.map(c=>`<button type="button" class="sab ${c===cur.ch?'on':''}" data-ch="${esc(c)}" style="--sc:${SABC(c)}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`:p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}</span></button>`).join('')}</div>`:''}
+  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="sabg">${p.esc.map(c=>`<button type="button" class="sab ${c===cur.ch?'on':''} ${escOff(p,c)?'off':''}" data-ch="${esc(c)}" style="--sc:${SABC(c)}" ${escOff(p,c)?'aria-disabled="true"':''}><i></i><span>${esc(c)}</span>${escOff(p,c)?'<small>acabou</small>':''}</button>`).join('')}</div>`:p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''} ${escOff(p,c)?'off':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}${escOff(p,c)?' <small style="color:var(--bad)">· acabou</small>':''}</span></button>`).join('')}</div>`:''}
   ${ing.length?`<div class="blk"><h3>Quer tirar algum ingrediente? <small>toque para tirar</small></h3><div class="rm">${ing.map(i=>`<button data-rm="${esc(i)}" class="${cur.rm.has(i)?'on':''}">${esc(i)}</button>`).join('')}</div></div>`:''}
   ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qbig"><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button><b id="ac${i}" class="${cur.ad[i]?'':'z'}">${cur.ad[i]}</b><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button></div></div>`).join('')}</div>`:''}
   <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="${p.cat==='bebidas'?'Ex.: bem gelado, sem gelo':p.cat==='sobremesas'?'Ex.: sem morango, calda à parte':'Ex.: bem passado, molho à parte'}">${esc(old?.obs||'')}</textarea></div>
@@ -584,7 +590,7 @@ const curUnit=()=>cur.p.preco+cur.ad.reduce((s,n,i)=>s+n*(addsOf(cur.p.cat)[i]?.
 const gAdds=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).map(([k,n])=>(n>1?n+'x ':'')+k).join(', ')};
 $('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const i=+b.dataset.ac;cur.ad[i]=Math.max(0,Math.min(20,cur.ad[i]+ +b.dataset.d));$('#ac'+i).textContent=cur.ad[i];$('#ac'+i).classList.toggle('z',!cur.ad[i]);updProd()});
 function updProd(){const n=cur.loja+cur.via;['loja','via'].forEach(k=>{const b=$('#mq-'+k);if(!b)return;b.textContent=cur[k];b.classList.toggle('z',!cur[k])});$('#mTot').textContent=n?R(curUnit()*n):'';$('#mAdd').classList.toggle('dim',!n)}
-$('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;cur.ch=b.dataset.ch;$('#mProd').querySelectorAll('[data-ch]').forEach(x=>x.classList.toggle('on',x===b))});
+$('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;if(b.classList.contains('off'))return toast(b.dataset.ch+' acabou no momento');cur.ch=b.dataset.ch;$('#mProd').querySelectorAll('[data-ch]').forEach(x=>x.classList.toggle('on',x===b))});
 $('#mProd').addEventListener('click',e=>{
  const qz=e.target.closest('[data-qz]');if(qz){cur[qz.dataset.qz]=0;updProd()}
  const q=e.target.closest('[data-q]');if(q){const k=q.dataset.q;cur[k]=Math.max(0,cur[k]+(+q.dataset.d));updProd()}
@@ -592,6 +598,7 @@ $('#mProd').addEventListener('click',e=>{
  if(e.target.closest('#mAdd')){
   {const pz=prod(cur.p.id);if(!pz||!pz.ativo){toast('Esse lanche está pausado agora. Escolha outro, por favor.');close('ovProd');return}}
   if(!(cur.loja+cur.via)){toast('Escolha quantos vão comer na loja ou para viagem');$('#mQty').scrollIntoView({behavior:'smooth',block:'center'});return}
+  if(cur.ch&&escOff(prod(cur.p.id),cur.ch)){toast(cur.ch+' acabou no momento. Escolha outra opção.');return}
   if(cur.p.esc?.length&&!cur.ch){toast(cur.p.escT||'Escolha o queijo');$('#mProd .blk').scrollIntoView({behavior:'smooth'});return}
   const ad=addsOf(cur.p.cat);
   const it={pid:cur.p.id,nome:cur.p.nome,preco:curUnit(),qty:cur.loja+cur.via,loja:cur.loja,via:cur.via,ch:cur.ch,adds:cur.ad.flatMap((n,i)=>Array(n).fill(ad[i][0])),sem:[...cur.rm],obs:$('#obs').value.trim()};
@@ -671,7 +678,7 @@ const okPagReset=()=>{OK.pag='';OK.troco='';OK.semTroco=false;ls.set('onlCk',OK)
 const bairros=()=>(D.bairros||[]).filter(b=>b.n);
 const onlTaxa=()=>{const b=bairros().find(x=>x.n===OK.bairro);return b?+b.t||0:0};
 let onlSending=false,onlPoll=0;
-const onlOk=i=>cliP(prod(i.pid));
+const onlOk=i=>cliP(prod(i.pid))&&!escOff(prod(i.pid),i.ch);
 function renderOnl(){const last=ls.get('lastOnl',null);
  if(!cart.length&&last&&Date.now()-last.at<4*3600000)return renderOnlSt(last);
  const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,bs=bairros(),fech=PUB.aberto===false,ind=cart.filter(i=>!onlOk(i)).length;
@@ -740,7 +747,7 @@ const lowOf=p=>Object.entries(p.usa||{}).some(([id,q])=>{const e=est(id);return 
 function renderPdv(){
  const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id&&p.ativo));if(!cs.find(c=>c.id===pCat))pCat=cs[0]?.id;
  $('#pTabs').innerHTML=cs.map(c=>`<button data-pc="${esc(c.id)}" class="${c.id===pCat?'on':''}">${esc(c.nome)}</button>`).join('');
- $('#pTiles').innerHTML=D.prods.filter(p=>p.cat===pCat&&p.ativo).map(p=>`<button class="tile" data-pp="${esc(p.id)}">${lowOf(p)?'<span class="low">sem estoque</span>':''}<div class="pic">${picOf(p)}</div><b>${esc(p.nome)}</b><span class="p money">${R(p.preco)}</span></button>`).join('');
+ $('#pTiles').innerHTML=D.prods.filter(p=>p.cat===pCat&&p.ativo&&escOk(p)).map(p=>`<button class="tile" data-pp="${esc(p.id)}">${lowOf(p)?'<span class="low">sem estoque</span>':''}<div class="pic">${picOf(p)}</div><b>${esc(p.nome)}</b><span class="p money">${R(p.preco)}</span></button>`).join('');
  $('#pTipo').innerHTML=['Consumir na loja','Para viagem'].map(t=>`<button data-pt="${t}" class="${T.tipo===t?'on':''}">${t}</button>`).join('');
  $('#pCli').placeholder='Nome do cliente ou nº da mesa';
  $('#pPag').innerHTML=['Pix','Cartão','Dinheiro'].map(t=>`<button data-pg="${t}" class="${T.pag===t?'on':''}">${t}</button>`).join('');
@@ -1484,7 +1491,7 @@ function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
 function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').slice(-8).reverse();
  return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
-  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${esc(d.end||'')}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!cliP(prod(i.pid))).map(i=>i.nome))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
+  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${esc(d.end||'')}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
  <h3 style="margin:16px 0 0">Em andamento (${and.length})</h3>
@@ -1499,10 +1506,12 @@ const DEL_OK=['delivery','pausar','estoque'];
 function tabsUI(){const dm=delMode();document.querySelectorAll('#tabs a').forEach(a=>{const t=a.dataset.t;if(!t)return;a.style.display=t==='pausar'?(delMode()?'':'none'):dm&&!DEL_OK.includes(t)?'none':''});
  $('#cxPill').style.display=dm?'none':''}
 function renderPau(){const g=$('#paPg');const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id));
- g.innerHTML=`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender.</p>
+ g.innerHTML=`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender. Nos que têm sabores, dá para pausar <b>só o sabor</b> que acabou.</p>
  ${cs.map(c=>`<h3 style="margin:16px 0 6px">${esc(c.nome)}</h3><div class="box">${D.prods.filter(p=>p.cat===c.id).map(p=>`<div class="tot" style="align-items:center;min-height:56px"><span style="font-size:17px;${p.ativo?'':'color:var(--mut);text-decoration:line-through'}">${esc(p.nome)}</span>
-  <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>`).join('')}</div>`).join('')}</div>`}
-$('#paPg').addEventListener('click',e=>{const b=e.target.closest('[data-pau]');if(!b)return;const p=prod(b.dataset.pau);if(!p)return;p.ativo=!p.ativo;sv.menu();
+  <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>${p.ativo&&p.esc?.length?`<div class="popts">${p.esc.map(o=>`<button class="popt ${escOff(p,o)?'off':''}" data-pop="${esc(p.id)}" data-o="${esc(o)}">${escOff(p,o)?'⏸':'✅'} ${esc(o)}</button>`).join('')}</div>`:''}`).join('')}</div>`).join('')}</div>`}
+$('#paPg').addEventListener('click',e=>{const po=e.target.closest('[data-pop]');if(po){const p=prod(po.dataset.pop),o=po.dataset.o;if(!p)return;const off=new Set(p.escOff||[]);off.has(o)?off.delete(o):off.add(o);p.escOff=[...off];sv.menu();
+  ev('cardapio',`${off.has(o)?'Pausou':'Voltou a vender'} ${p.nome}: ${o}`);toast(off.has(o)?`${o} pausado`:`${o} voltou`);return renderPau()}
+ const b=e.target.closest('[data-pau]');if(!b)return;const p=prod(b.dataset.pau);if(!p)return;p.ativo=!p.ativo;sv.menu();
  ev('cardapio',`${p.ativo?'Voltou a vender':'Pausou'} ${p.nome}`);toast(p.ativo?p.nome+' voltou para o cardápio':p.nome+' pausado');renderPau()});
 function onlList(){if(isDel()&&$('#lockScr').hidden)return renderDel();$('#mA').dataset.onl='1';$('#mA').innerHTML=`<div class="top"><h2>🛵 Pedidos do site</h2>${X}</div>`+onlBody();if(!$('#ovA').classList.contains('on'))open('ovA')}
 function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false);wakeOn();
