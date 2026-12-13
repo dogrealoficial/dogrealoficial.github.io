@@ -1445,7 +1445,7 @@ const isDel=()=>location.hash==='#delivery';
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
 const delMode=()=>ls.get('modo','')==='delivery';
 const DEL_OK=['delivery','pausar','estoque'];
-function tabsUI(){const dm=delMode()&&!isG();document.querySelectorAll('#tabs a').forEach(a=>{const t=a.dataset.t;if(!t)return;a.style.display=t==='pausar'?(delMode()?'':'none'):dm&&!DEL_OK.includes(t)?'none':''});
+function tabsUI(){const dm=delMode();document.querySelectorAll('#tabs a').forEach(a=>{const t=a.dataset.t;if(!t)return;a.style.display=t==='pausar'?(delMode()?'':'none'):dm&&!DEL_OK.includes(t)?'none':''});
  $('#cxPill').style.display=dm?'none':''}
 function renderPau(){const g=$('#paPg');const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id));
  g.innerHTML=`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender.</p>
@@ -1698,7 +1698,7 @@ function route(){const h=location.hash.slice(1),loja=h in VIEWS,pn=h==='painel';
  if(!loja)$('#lockScr').hidden=true;
  if(pn){painel();window.scrollTo(0,0);return}pnStop();
  if(!loja){renderMenu();pubLoad();window.scrollTo(0,0);return}
- if(delMode()&&!isG()&&h in VIEWS&&!DEL_OK.includes(h)){location.hash='#delivery';return}
+ if(delMode()&&h in VIEWS&&!DEL_OK.includes(h)){location.hash='#delivery';return}
  tabsUI();if(lockOn()){fnPill();return lockDraw()}$('#lockScr').hidden=true;
  document.querySelectorAll('.sv').forEach(s=>s.classList.toggle('on',s.id==='s-'+h));
  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===h));
