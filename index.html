@@ -521,13 +521,15 @@ function add3(m){if(!m||!m.prods||m.add3)return false;const a=m.prods.find(x=>x.
  m.add3=1;return true}
 // Dog no Prato (monte do seu jeito) e adicional de purê
 const PRATO={id:'p20',cat:'dogs',nome:'Dog no Prato c/ Purê',preco:40,desc:'Monte do seu jeito! Servido no prato com purê de batata. Escolha até 2 queijos, 2 carnes, 4 molhos e 5 complementos.',ingr:'',esc:[],usa:{},ativo:true,
- grp:[{n:'Queijos',max:2,min:1,ops:['Mussarela','Cheddar','Cream cheese']},{n:'Carnes',max:2,min:1,ops:['Salsicha (2 un.)','Calabresa','Frango']},
+ grp:[{n:'Queijos',max:2,min:0,ops:['Mussarela','Cheddar','Cream cheese']},{n:'Carnes',max:2,min:0,ops:['Salsicha (2 un.)','Calabresa','Frango']},
   {n:'Molhos',max:4,min:0,ops:['Maionese','Ketchup','Mostarda','Barbecue']},{n:'Complementos',max:5,min:0,ops:['Milho','Ervilha','Cenoura','Banana frita','Ovo de codorna','Parmesão','Bacon','Batata palha']}]};
 function add4(m){if(!m||!m.prods||m.add4)return false;
  if(!m.prods.find(x=>x.id==='p20')){const i=m.prods.findIndex(x=>x.id==='p5');m.prods.splice(i<0?m.prods.length:i+1,0,JSON.parse(JSON.stringify(PRATO)))}
  m.adds=m.adds||{};m.adds.dogs=m.adds.dogs||[];if(!m.adds.dogs.find(a=>/pur[eê]/i.test(a[0])))m.adds.dogs.push(['Purê de batata',7]);
  m.add4=1;return true}
-function addNovos(m){const a=add1(m),b=add2(m),c=add3(m),d=add4(m);return a||b||c||d}
+// Dog no Prato: nenhum grupo obrigatório (pode ser sem queijo ou sem carne), só não passa do limite
+function add5(m){if(!m||!m.prods||m.add5)return false;const p=m.prods.find(x=>x.id==='p20');if(p&&p.grp)p.grp.forEach(g=>g.min=0);m.add5=1;return true}
+function addNovos(m){const a=add1(m),b=add2(m),c=add3(m),d=add4(m),e=add5(m);return a||b||c||d||e}
 function add1(m){if(!m||!m.prods||m[NOVOS.k])return false;m.cats=m.cats||[];
  if(!m.cats.find(c=>c.id===NOVOS.cat.id)){const i=m.cats.findIndex(c=>c.id==='bebidas');m.cats.splice(i<0?m.cats.length:i,0,{...NOVOS.cat})}
  NOVOS.prods.forEach(p=>{if(!m.prods.find(x=>x.id===p.id))m.prods.push({ativo:true,...JSON.parse(JSON.stringify(p))})});
@@ -656,7 +658,7 @@ $('#mProd').addEventListener('click',e=>{
   {const gi=(cur.p.grp||[]).findIndex((g,i)=>cur.gs[i].length<(g.min||0));if(gi>=0){const g=cur.p.grp[gi];toast(`Escolha pelo menos ${g.min} ${g.min>1?g.n.toLowerCase():g.n.toLowerCase().replace(/s$/,'')}`);$(`#mProd [data-gb="${gi}"]`).scrollIntoView({behavior:'smooth',block:'center'});return}}
   const ad=addsOf(cur.p.cat);
   const it={pid:cur.p.id,nome:cur.p.nome,preco:curUnit(),qty:cur.loja+cur.via,loja:cur.loja,via:cur.via,ch:cur.ch,adds:cur.ad.flatMap((n,i)=>Array(n).fill(ad[i][0])),sem:[...cur.rm],obs:$('#obs').value.trim()};
-  if(cur.p.grp)it.gr=cur.p.grp.map((g,i)=>cur.gs[i].length?g.n+': '+cur.gs[i].join(', '):'').filter(Boolean);
+  if(cur.p.grp)it.gr=cur.p.grp.map((g,i)=>cur.gs[i].length?g.n+': '+cur.gs[i].join(', '):'Sem '+g.n.toLowerCase().replace(/s$/,''));
   const list=cur.mode==='cli'?cart:T.items;cur.ei!=null?list[cur.ei]=it:pushItem(list,it);
   afterEdit(cur.ei!=null?'Item alterado':(cur.mode==='cli'?'Adicionado à sacola':''));
  }
