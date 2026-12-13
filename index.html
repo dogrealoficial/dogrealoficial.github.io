@@ -473,7 +473,12 @@ function add2(m){if(!m||!m.prods||m.add2)return false;const f=(id,esc,escT)=>{co
  f('p6',['Coca-Cola','Coca-Cola Zero','Guaraná','Guaraná Zero','Fanta Uva','Fanta Laranja'],'Escolha o sabor');f('p7',['Laranja','Goiaba','Morango'],'Escolha o sabor');
  if(!m.prods.find(x=>x.id==='p18')){const i=m.prods.findIndex(x=>x.id==='p7');m.prods.splice(i<0?m.prods.length:i+1,0,{id:'p18',cat:'bebidas',nome:'Água mineral',preco:0,desc:'',ingr:'',esc:['Sem gás','Com gás'],escT:'Escolha a água',usa:{},ativo:false})}
  m.add2=1;return true}
-function addNovos(m){const a=add1(m),b=add2(m);return a||b}
+// água: sem gás R$ 4 e com gás R$ 5 (dois produtos, preços diferentes)
+function add3(m){if(!m||!m.prods||m.add3)return false;const a=m.prods.find(x=>x.id==='p18');
+ if(a&&!a.preco){Object.assign(a,{nome:'Água mineral',preco:4,esc:[],ativo:true});delete a.escT}
+ if(!m.prods.find(x=>x.id==='p19')){const i=m.prods.findIndex(x=>x.id==='p18');m.prods.splice(i<0?m.prods.length:i+1,0,{id:'p19',cat:'bebidas',nome:'Água mineral com gás',preco:5,desc:'',ingr:'',esc:[],usa:{},ativo:true})}
+ m.add3=1;return true}
+function addNovos(m){const a=add1(m),b=add2(m),c=add3(m);return a||b||c}
 function add1(m){if(!m||!m.prods||m[NOVOS.k])return false;m.cats=m.cats||[];
  if(!m.cats.find(c=>c.id===NOVOS.cat.id)){const i=m.cats.findIndex(c=>c.id==='bebidas');m.cats.splice(i<0?m.cats.length:i,0,{...NOVOS.cat})}
  NOVOS.prods.forEach(p=>{if(!m.prods.find(x=>x.id===p.id))m.prods.push({ativo:true,...JSON.parse(JSON.stringify(p))})});
