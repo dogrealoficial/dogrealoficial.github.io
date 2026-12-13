@@ -623,7 +623,7 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,bs=bairros(),fech=PUB.aberto===false;
  $('#mCart').innerHTML=`<div class="top"><h2>Seu pedido</h2>${X}</div>
  ${cart.length?cart.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i,1)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-cq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-cq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Sua sacola está vazia. Toque nos lanches para escolher.</p>'}
- ${cart.length?`${fech?'<div class="closed" style="margin-top:14px"><span>Estamos <b>fechados</b> para pedidos agora. Volte no nosso horário!</span></div>':''}
+ ${cart.length?`<button class="lnk" id="okClr" style="margin-top:8px;color:var(--bad)">Esvaziar sacola</button>${fech?'<div class="closed" style="margin-top:14px"><span>Estamos <b>fechados</b> para pedidos agora. Volte no nosso horário!</span></div>':''}
  <h3 style="margin:18px 0 0">Entrega</h3>
  <label class="f">Seu nome</label><input data-ok="nome" value="${esc(OK.nome)}" autocomplete="name" maxlength="50">
  <label class="f">Telefone (WhatsApp)</label><input data-ok="tel" value="${esc(OK.tel)}" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" maxlength="20">
@@ -657,6 +657,7 @@ $('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'&&e.t
 $('#mCart').addEventListener('click',async e=>{
  const t=e.target.closest('[data-okt]');if(t){OK.pag=t.dataset.okt;ls.set('onlCk',OK);return renderOnl()}
  if(e.target.id==='okNovo'){ls.set('lastOnl',null);return renderOnl()}
+ if(e.target.id==='okClr')return ask('Tirar todos os itens da sacola?','Esvaziar',()=>{cart=[];ls.set('cart',cart);renderBag();renderOnl();open('ovCart');toast('Sacola vazia')},true);
  if(e.target.id!=='okGo'||onlSending)return;
  const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,tel=OK.tel.replace(/\D/g,''),bad=m=>{toast(m);return false};
  if(OK.nome.trim().length<2)return bad('Escreva o seu nome');
