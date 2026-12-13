@@ -584,7 +584,7 @@ const itemSub=(i,nc)=>itemLines(i).slice(nc?1:0).map(esc).join('<br>');
 const ck=Object.assign({nome:'',pag:'Pix',rec:''},ls.get('ck',{}));
 const cartS=()=>({items:cart,cli:ck.nome,pag:ck.pag});
 $('#bagBtn').onclick=()=>{renderCart();open('ovCart');if(location.hash.slice(1)===''&&!isLoja())pubLoad(true)};
-setInterval(()=>{if(location.hash.slice(1)===''&&!document.hidden&&!isLoja())pubLoad()},10000);
+setInterval(()=>{if(location.hash.slice(1)===''&&!document.hidden&&!isLoja()&&!(pubOn&&PUB.live))pubLoad()},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash.slice(1)==='')pubLoad(true)});
 // aparelho da loja = já tem senha de gerente, funcionários ou painel conectado
 const isLoja=()=>!!(ls.get('gp',null)||ls.get('funcs',[]).length||ls.get('cl',{}).on);
@@ -621,9 +621,18 @@ const fromFS=x=>'stringValue'in x?x.stringValue:'integerValue'in x?+x.integerVal
 async function fsGet(path){const r=await fetch(FSR()+'/'+path+'?key='+FBC.apiKey,{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return fromFS({mapValue:{fields:(await r.json()).fields||{}}})}
 async function fsCreate(col,id,data){const r=await fetch(FSR()+'/'+col+'?documentId='+encodeURIComponent(id)+'&key='+FBC.apiKey,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fields:toFS(data).mapValue.fields})});if(!r.ok)throw new Error('http '+r.status)}
 const PUB={aberto:null,at:0};
-async function pubLoad(force){if(!force&&Date.now()-PUB.at<8000)return;PUB.at=Date.now();
- try{const c=await fsGet('publico/cardapio');if(c.menuJ&&!isLoja()){const m=JSON.parse(c.menuJ);if(m&&m.prods){D=m;ls.set('menuPub',m)}}}catch(e){}
- try{const st=await fsGet('publico/status');PUB.aberto=!!st.aberto&&Math.abs(Date.now()-st.at)<6*60000}catch(e){PUB.aberto=e.message==='http 404'?false:null}
+const pubMenu=c=>{if(c&&c.menuJ&&!isLoja()){try{const m=JSON.parse(c.menuJ);if(m&&m.prods){D=m;ls.set('menuPub',m)}}catch(e){}}};
+const pubSt=st=>{PUB.st=st;PUB.aberto=!!(st&&st.aberto)&&Math.abs(Date.now()-st.at)<6*60000};
+function pubDraw(){if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
+// ao vivo: pausou/despausou ou abriu/fechou na loja, o cardápio do cliente muda na hora
+let pubOn=false;async function pubLive(){if(pubOn||isLoja())return;pubOn=true;
+ try{const c=await fbApp('pub');
+  c.F.onSnapshot(c.F.doc(c.db,'publico','cardapio'),x=>{pubMenu(x.data());PUB.live=Date.now();pubDraw()},()=>{pubOn=false;PUB.live=0});
+  c.F.onSnapshot(c.F.doc(c.db,'publico','status'),x=>{pubSt(x.data()||null);pubDraw()},()=>{})}catch(e){pubOn=false}}
+setInterval(()=>{if(PUB.st){const was=PUB.aberto;pubSt(PUB.st);if(was!==PUB.aberto)pubDraw()}},30000);
+async function pubLoad(force){if(!force&&Date.now()-PUB.at<8000)return;PUB.at=Date.now();pubLive();
+ try{pubMenu(await fsGet('publico/cardapio'))}catch(e){}
+ try{pubSt(await fsGet('publico/status'))}catch(e){PUB.aberto=e.message==='http 404'?false:null}
  if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
 const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'',troco:'',semTroco:false},ls.get('onlCk',{}));
 const okPagReset=()=>{OK.pag='';OK.troco='';OK.semTroco=false;ls.set('onlCk',OK)};
@@ -1333,7 +1342,7 @@ async function lojaSign(c,email,pass){if(/^\d{6}$/.test(pass)){try{return await 
  return c.F.signInWithEmailAndPassword(c.auth,email,pass)}
 let cfgAt=ls.get('cfgAt',0),pcT;
 let pcT2;function pushCfg(){if(!CL.on)return;cfgAt=Date.now();ls.set('cfgAt',cfgAt);clearTimeout(pcT);
- pcT=setTimeout(()=>put('publico','cardapio',{menuJ:JSON.stringify(D),at:cfgAt}),2000);clearTimeout(pcT2);pcT2=setTimeout(()=>put('config','loja',{funcs:FUNCS,gers:GERS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),2000)}
+ pcT=setTimeout(()=>put('publico','cardapio',{menuJ:JSON.stringify(D),at:cfgAt}),300);clearTimeout(pcT2);pcT2=setTimeout(()=>put('config','loja',{funcs:FUNCS,gers:GERS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),300)}
 {const m=sv.menu;sv.menu=()=>{const ok=m();pushCfg();return ok}}
 /* estoque guardado na nuvem: volta sozinho ao liberar um aparelho novo */
 let peT;function pushEst(){if(!CL.on)return;clearTimeout(peT);peT=setTimeout(()=>{put('config','estoque',{estJ:JSON.stringify(EST),at:Date.now(),dev:DEV});ls.set('estUp',1)},4000)}
