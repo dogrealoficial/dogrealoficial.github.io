@@ -560,6 +560,7 @@ $('#mProd').addEventListener('click',e=>{
  const q=e.target.closest('[data-q]');if(q){const k=q.dataset.q;cur[k]=Math.max(0,cur[k]+(+q.dataset.d));updProd()}
  const r=e.target.closest('[data-rm]');if(r){const v=r.dataset.rm;cur.rm.has(v)?cur.rm.delete(v):cur.rm.add(v);r.classList.toggle('on')}
  if(e.target.closest('#mAdd')){
+  {const pz=prod(cur.p.id);if(!pz||!pz.ativo){toast('Esse lanche está pausado agora. Escolha outro, por favor.');close('ovProd');return}}
   if(!(cur.loja+cur.via)){toast('Escolha quantos vão comer na loja ou para viagem');$('#mQty').scrollIntoView({behavior:'smooth',block:'center'});return}
   if(cur.p.esc?.length&&!cur.ch){toast(cur.p.escT||'Escolha o queijo');$('#mProd .blk').scrollIntoView({behavior:'smooth'});return}
   const ad=addsOf(cur.p.cat);
@@ -582,7 +583,9 @@ const itemSub=(i,nc)=>itemLines(i).slice(nc?1:0).map(esc).join('<br>');
 /* ---- sacola: finaliza e imprime na loja ---- */
 const ck=Object.assign({nome:'',pag:'Pix',rec:''},ls.get('ck',{}));
 const cartS=()=>({items:cart,cli:ck.nome,pag:ck.pag});
-$('#bagBtn').onclick=()=>{renderCart();open('ovCart')};
+$('#bagBtn').onclick=()=>{renderCart();open('ovCart');if(location.hash.slice(1)===''&&!isLoja())pubLoad(true)};
+setInterval(()=>{if(location.hash.slice(1)===''&&!document.hidden)pubLoad()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash.slice(1)==='')pubLoad(true)});
 // aparelho da loja = já tem senha de gerente, funcionários ou painel conectado
 const isLoja=()=>!!(ls.get('gp',null)||ls.get('funcs',[]).length||ls.get('cl',{}).on);
 function renderCart(){
@@ -621,18 +624,19 @@ const PUB={aberto:null,at:0};
 async function pubLoad(force){if(!force&&Date.now()-PUB.at<30000)return;PUB.at=Date.now();
  try{const c=await fsGet('publico/cardapio');if(c.menuJ&&!isLoja()){const m=JSON.parse(c.menuJ);if(m&&m.prods){D=m;ls.set('menuPub',m)}}}catch(e){}
  try{const st=await fsGet('publico/status');PUB.aberto=!!st.aberto&&Math.abs(Date.now()-st.at)<6*60000}catch(e){PUB.aberto=e.message==='http 404'?false:null}
- if(location.hash.slice(1)===''){renderMenu();if($('#ovCart').classList.contains('on'))renderCart()}}
+ if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
 const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'',troco:'',semTroco:false},ls.get('onlCk',{}));
 const okPagReset=()=>{OK.pag='';OK.troco='';OK.semTroco=false;ls.set('onlCk',OK)};
 const bairros=()=>(D.bairros||[]).filter(b=>b.n);
 const onlTaxa=()=>{const b=bairros().find(x=>x.n===OK.bairro);return b?+b.t||0:0};
 let onlSending=false,onlPoll=0;
+const onlOk=i=>{const p=prod(i.pid);return!!(p&&p.ativo)};
 function renderOnl(){const last=ls.get('lastOnl',null);
  if(!cart.length&&last&&Date.now()-last.at<4*3600000)return renderOnlSt(last);
- const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,bs=bairros(),fech=PUB.aberto===false;
+ const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,bs=bairros(),fech=PUB.aberto===false,ind=cart.filter(i=>!onlOk(i)).length;
  $('#mCart').innerHTML=`<div class="top"><h2>Seu pedido</h2>${X}</div>
- ${cart.length?cart.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i,1)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-cq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-cq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Sua sacola está vazia. Toque nos lanches para escolher.</p>'}
- ${cart.length?`<button class="lnk" id="okClr" style="margin-top:8px;color:var(--bad)">Esvaziar sacola</button>${fech?'<div class="closed" style="margin-top:14px"><span>Estamos <b>fechados</b> para pedidos agora. Volte no nosso horário!</span></div>':''}
+ ${cart.length?cart.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i,1)}</small>${onlOk(i)?'':'<b style="color:var(--bad);display:block">Indisponível agora: tire da sacola</b>'}<span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-cq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-cq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Sua sacola está vazia. Toque nos lanches para escolher.</p>'}
+ ${cart.length?`<button class="lnk" id="okClr" style="margin-top:8px;color:var(--bad)">Esvaziar sacola</button>${ind?`<div class="closed" style="margin-top:14px"><span>${ind>1?'Alguns itens da sua sacola acabaram':'Um item da sua sacola acabou'} agora. <button class="lnk" id="okInd" style="color:var(--bad);font-weight:800">Tirar ${ind>1?'os itens indisponíveis':'o item indisponível'}</button></span></div>`:''}${fech?'<div class="closed" style="margin-top:14px"><span>Estamos <b>fechados</b> para pedidos agora. Volte no nosso horário!</span></div>':''}
  <h3 style="margin:18px 0 0">Entrega</h3>
  <label class="f">Seu nome</label><input data-ok="nome" value="${esc(OK.nome)}" autocomplete="name" maxlength="50">
  <label class="f">Telefone (WhatsApp)</label><input data-ok="tel" value="${esc(OK.tel)}" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" maxlength="20">
@@ -644,7 +648,7 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  <div class="tot" style="margin-top:14px"><span>Lanches</span><span class="money">${R(sub)}</span></div>
  <div class="tot"><span>Entrega</span><span class="money">${OK.bairro?(tx?R(tx):'grátis'):'escolha o bairro'}</span></div>
  <div class="tot big"><span>Total</span><span class="money">${R(tot)}</span></div>
- <button class="btn gold" id="okGo" style="width:100%;margin-top:12px;min-height:58px;font-size:19px" ${fech||onlSending?'disabled':''}>${onlSending?'Enviando…':'Enviar pedido'}</button>`:''}`;
+ <button class="btn gold" id="okGo" style="width:100%;margin-top:12px;min-height:58px;font-size:19px" ${fech||ind||onlSending?'disabled':''}>${onlSending?'Enviando…':'Enviar pedido'}</button>`:''}`;
 }
 const OSTEP=['novo','aceito','preparo','saiu'],OFIM=['saiu','recusado','cancelado'];
 function renderOnlSt(last){const st=last.st||'novo',k=OSTEP.indexOf(st),bad=st==='recusado'||st==='cancelado';
@@ -667,7 +671,11 @@ $('#mCart').addEventListener('click',async e=>{
  const t=e.target.closest('[data-okt]');if(t){OK.pag=t.dataset.okt;ls.set('onlCk',OK);return renderOnl()}
  if(e.target.id==='okNovo'){ls.set('lastOnl',null);return renderOnl()}
  if(e.target.id==='okClr')return ask('Tirar todos os itens da sacola?','Esvaziar',()=>{cart=[];ls.set('cart',cart);okPagReset();renderBag();renderOnl();open('ovCart');toast('Sacola vazia')},true);
+ if(e.target.id==='okInd'){cart=cart.filter(onlOk);ls.set('cart',cart);renderBag();renderOnl();return toast('Pronto, tiramos da sacola')}
  if(e.target.id!=='okGo'||onlSending)return;
+ onlSending=true;await pubLoad(true);onlSending=false;
+ if(cart.some(i=>!onlOk(i))){renderOnl();return toast('Um lanche da sua sacola acabou agora. Tire ele para enviar.')}
+ if(PUB.aberto===false){renderOnl();return toast('Estamos fechados para pedidos agora')}
  const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,tel=OK.tel.replace(/\D/g,''),bad=m=>{toast(m);return false};
  if(OK.nome.trim().length<2)return bad('Escreva o seu nome');
  if(tel.length<10)return bad('Escreva o telefone com DDD');
