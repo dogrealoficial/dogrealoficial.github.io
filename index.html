@@ -288,6 +288,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     </div>
     <nav class="tabs" id="tabs">
       <a href="#balcao" data-t="balcao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16l-1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Balcão</a>
+      <a href="#delivery" data-t="delivery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-8H8M15 9h3l3 6"/></svg>Delivery</a>
       <a href="#caixa" data-t="caixa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Caixa</a>
       <a href="#estoque" data-t="estoque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Estoque</a>
       <a href="#relatorios" data-t="relatorios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Relatórios</a>
@@ -328,6 +329,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <section class="sv" id="s-relatorios"><div class="pg" id="rpPg"></div></section>
 
   <!-- CONFIGURAR -->
+  <section class="sv" id="s-delivery"><div class="pg" id="dlPg"></div></section>
   <section class="sv" id="s-admin"><div class="pg" id="admLock" style="display:none"></div><div class="pg" id="admMain">
     <div class="seg pntab" id="admTabs"><button data-at="cardapio" class="on">Cardápio</button><button data-at="func">Funcionários</button><button data-at="apar">Aparelho</button><button data-at="loja">Loja e segurança</button></div>
     <div data-ap="cardapio">
@@ -1387,20 +1389,19 @@ const ONLST={novo:'Novo',aceito:'Aceito',preparo:'Em preparo',saiu:'Saiu para en
 const onlPend=()=>{const d=ls.get('onlDone',[]);return Object.keys(ONLP).filter(id=>!d.includes(id)).sort((a,b)=>(ONLP[a].at||0)-(ONLP[b].at||0))};
 const onlAnd=()=>todayOrders().filter(o=>o.online&&!o.cancel&&(o.onlSt==='aceito'||o.onlSt==='preparo'));
 function onlSet(id,d){try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',id),{...d,dev:DEV,okAt:Date.now()}).catch(()=>{})}catch(e){}}
-let onlSeen=new Set(),onlRingAt=0;
+let onlSeen=new Set(),onlRingAt=0,onlLastN=-1;
 function onlProc(){if(!ls.get('onl',false))return;const pend=onlPend(),pill=$('#onlPill');
  if(pill){pill.style.display='inline-flex';const k=onlAnd().length;pill.textContent=pend.length?`🛵 ${pend.length} pedido${pend.length>1?'s':''} novo${pend.length>1?'s':''}!`:`🛵 Site${k?' · '+k+' em andamento':''}`;pill.classList.toggle('alert',!!pend.length)}
  const fresh=pend.filter(id=>!onlSeen.has(id));fresh.forEach(id=>onlSeen.add(id));
  if(pend.length&&Date.now()-onlRingAt>4000){onlRingAt=Date.now();beep()}
+ if(isDel()&&$('#lockScr').hidden){if(fresh.length||pend.length!==onlLastN)renderDel();onlLastN=pend.length;return}
  if(fresh.length&&location.hash.slice(1)in VIEWS&&$('#lockScr').hidden&&!document.querySelector('.ov.on'))onlList();
  else if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()}
 setInterval(onlProc,5000);
 function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}</div>`}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
-function onlList(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').slice(-5).reverse();
- $('#mA').dataset.onl='1';
- $('#mA').innerHTML=`<div class="top"><h2>🛵 Pedidos do site</h2>${X}</div>
- ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
+function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').slice(-8).reverse();
+ return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
   <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${esc(d.end||'')}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
@@ -1408,9 +1409,17 @@ function onlList(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=
  ${and.length?and.map(o=>onlCard(o,`<div class="tot" style="margin:0"><b style="font-size:18px">#${pad(o.n)} · ${esc(o.cli)}</b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
   <p style="margin:2px 0 8px;color:var(--mut)">${esc(o.bairro||'')} · ${R(o.total)} · ${esc(o.pag)}</p>${onlItems(o.items)}
   <div class="row"><button class="lnk" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`)).join(''):'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}
- ${sai.length?`<h3 style="margin:16px 0 4px">Saíram para entrega</h3>`+sai.map(o=>`<div class="tot"><span>#${pad(o.n)} · ${esc(o.cli)} · ${esc(o.bairro||'')}</span><span class="money">${R(o.total)}</span></div>`).join(''):''}`;
- if(!$('#ovA').classList.contains('on'))open('ovA')}
-$('#mA').addEventListener('click',async e=>{if(!$('#mA').dataset.onl)return;
+ ${sai.length?`<h3 style="margin:16px 0 4px">Saíram para entrega</h3>`+sai.map(o=>`<div class="tot"><span>#${pad(o.n)} · ${esc(o.cli)} · ${esc(o.bairro||'')}</span><span class="money">${R(o.total)}</span></div>`).join(''):''}`;}
+const isDel=()=>location.hash==='#delivery';
+function onlList(){if(isDel()&&$('#lockScr').hidden)return renderDel();$('#mA').dataset.onl='1';$('#mA').innerHTML=`<div class="top"><h2>🛵 Pedidos do site</h2>${X}</div>`+onlBody();if(!$('#ovA').classList.contains('on'))open('ovA')}
+function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false);wakeOn();
+ if(!CL.on){g.innerHTML='<div class="box" style="max-width:640px;margin:20px auto;text-align:center"><h2>Aparelho sem painel</h2><p>Para receber os pedidos do site, este aparelho precisa estar ligado ao painel. Peça para o gerente conectar em <b>Configurar → Aparelho</b>.</p></div>';return}
+ if(!on){g.innerHTML=`<div class="box" style="max-width:640px;margin:20px auto;text-align:center;padding:28px 16px"><div style="font-size:48px">🛵</div><h2 style="margin:6px 0">Receber os pedidos do site neste aparelho?</h2>
+  <p>Quando um cliente pedir pelo link do Instagram, <b>este aparelho vai tocar</b> e mostrar o pedido para aceitar.</p><p class="hint">Deixe ligado em <b>um aparelho só</b>. Se o iPad do balcão estava recebendo, desligue lá em <b>Configurar → Aparelho</b>.</p>
+  <button class="btn gold" id="dlOn" style="min-height:58px;padding:0 30px;font-size:18px">Receber os pedidos aqui</button></div>`;return}
+ g.innerHTML=`<div style="max-width:780px;margin:0 auto">${CX?'':'<div class="closed" style="margin-bottom:12px"><span>Caixa fechado: os clientes veem a loja <b>fechada</b>. Abra o caixa para receber pedidos.</span><button id="dlCx">Abrir caixa</button></div>'}
+  <h2 style="margin:4px 0 0">🛵 Pedidos do site</h2>${onlBody()}</div>`}
+const onlClick=async e=>{
  const a=e.target.closest('[data-oa]'),rj=e.target.closest('[data-or]'),nx=e.target.closest('[data-on]'),rp=e.target.closest('[data-orp]');
  if(a){const id=a.dataset.oa,d=ONLP[id];if(!d)return;if(!CX){close('ovA');return openCaixa(true)}if(needFn())return;
   a.disabled=true;a.textContent='Imprimindo…';
@@ -1428,7 +1437,11 @@ $('#mA').addEventListener('click',async e=>{if(!$('#mA').dataset.onl)return;
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];onlSet(id,{st:'recusado'});ev('online',`Recusou o pedido do site de ${d.nome} (${d.bairro}, ${R(d.total||0)})`);onlProc();onlList()},true)}
  if(nx){const o=ORD.find(x=>x.id===nx.dataset.on);if(!o)return;o.onlSt=o.onlSt==='aceito'?'preparo':'saiu';sv.ord();syncOrder(o);onlSet(o.onlId,{st:o.onlSt});
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}): ${ONLST[o.onlSt]}`);toast(`#${pad(o.n)}: ${ONLST[o.onlSt]}`);onlProc();onlList()}
- if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso')}catch(err){toast('Falha ao imprimir')}}});
+ if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso')}catch(err){toast('Falha ao imprimir')}}};
+$('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
+$('#dlPg').addEventListener('click',e=>{
+ if(e.target.id==='dlOn')return gerente('Receber pedidos do site neste aparelho',()=>{ls.set('onl',true);onlWas=true;onlStart();pushCfg();onlStatus();ev('online',`Pedidos do site ligados no aparelho “${CL.nome}”`);toast('Pronto: os pedidos do site vão chegar aqui');renderDel()});
+ if(e.target.id==='dlCx')return openCaixa();onlClick(e)});
 $('#ovA').addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===$('#ovA'))delete $('#mA').dataset.onl},true);
 let actx=null;document.addEventListener('pointerdown',()=>{try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}},true);
 function beep(){try{if(!actx)return;[0,.35,.7].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.4,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.3);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.3)})}catch(e){}}
@@ -1618,7 +1631,7 @@ addEventListener('hashchange',()=>{if(location.hash!=='#admin')gUnlock=0});
 setInterval(()=>{if(location.hash==='#admin'&&!gOk()&&$('#admMain').style.display!=='none'){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));admView()}},15000);
 
 /* ======================= NAVEGAÇÃO ======================= */
-const VIEWS={balcao:renderPdv,caixa:renderCaixa,estoque:renderEst,relatorios:renderRel,admin:admView};
+const VIEWS={balcao:renderPdv,delivery:renderDel,caixa:renderCaixa,estoque:renderEst,relatorios:renderRel,admin:admView};
 function route(){const h=location.hash.slice(1),loja=h in VIEWS,pn=h==='painel';
  $('#v-menu').classList.toggle('on',!loja&&!pn);$('#v-loja').classList.toggle('on',loja);$('#v-painel').classList.toggle('on',pn);
  document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));
