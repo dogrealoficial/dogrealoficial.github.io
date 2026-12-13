@@ -652,8 +652,8 @@ function onlBar(){let b=$('#onlBar');const last=ls.get('lastOnl',null),show=loca
  if(!b){b=document.createElement('button');b.id='onlBar';b.className='bag';b.onclick=()=>{renderCart();open('ovCart')};$('#v-menu').appendChild(b)}
  b.classList.toggle('on',!!show);if(show)b.innerHTML=`<span>🛵 Seu pedido: <b>${{novo:'enviado',aceito:'aceito',preparo:'em preparo',saiu:'saiu para entrega',recusado:'não aceito',cancelado:'cancelado'}[last.st||'novo']}</b></span><span>Ver</span>`}
 setInterval(()=>{if(location.hash.slice(1)==='')onlCheck()},8000);
-$('#mCart').addEventListener('input',e=>{const k=e.target.dataset.ok;if(!k)return;OK[k]=e.target.value;ls.set('onlCk',OK);if(k==='bairro')renderOnl()});
-$('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'){OK.bairro=e.target.value;ls.set('onlCk',OK);renderOnl()}if(e.target.id==='okST'){OK.semTroco=e.target.checked;ls.set('onlCk',OK);renderOnl()}});
+$('#mCart').addEventListener('input',e=>{const k=e.target.dataset.ok;if(!k)return;OK[k]=e.target.value;ls.set('onlCk',OK)});
+$('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'&&e.target.tagName==='SELECT'){OK.bairro=e.target.value;ls.set('onlCk',OK);renderOnl()}if(e.target.id==='okST'){OK.semTroco=e.target.checked;ls.set('onlCk',OK);renderOnl()}});
 $('#mCart').addEventListener('click',async e=>{
  const t=e.target.closest('[data-okt]');if(t){OK.pag=t.dataset.okt;ls.set('onlCk',OK);return renderOnl()}
  if(e.target.id==='okNovo'){ls.set('lastOnl',null);return renderOnl()}
