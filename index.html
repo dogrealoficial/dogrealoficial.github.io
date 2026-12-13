@@ -105,6 +105,14 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt input{width:22px;min-height:22px;height:22px;accent-color:var(--wine);flex:none}
 .opt span{flex:1}
 .tmr{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
+.tmr.sm{margin:0}.tmr.sm .ring{width:76px;height:76px}.tmr.sm .tl{display:none}
+.notas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:10px}
+.nota{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06);-webkit-tap-highlight-color:transparent}
+.nota:active{transform:scale(.98)}
+.nota:has(.tmr.red),.nota:has(.tmr.late){border-color:var(--bad)}
+.nota .nh{display:flex;justify-content:space-between;align-items:center}.nota .nh b{font-size:20px}
+.nota .nb{display:flex;gap:12px;align-items:center}
+.nota .ni{display:flex;flex-direction:column;min-width:0}.nota .ni b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nota .ni small{color:var(--mut)}
 .tmr .ring{width:92px;height:92px;flex:none}
 .tmr .tr{fill:none;stroke:var(--line);stroke-width:9}
 .tmr .ar{fill:none;stroke:var(--ok);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset 1s linear,stroke .3s}
@@ -1560,9 +1568,10 @@ function onlBody(){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
  <h3 style="margin:16px 0 0">Em andamento (${and.length})</h3>
- ${and.length?and.map(o=>onlCard(o,`<div class="tot" style="margin:0"><b style="font-size:18px;cursor:pointer" data-od="${esc(o.id)}" role="button">#${pad(o.n)} · <u>${esc(o.cli)}</u> <small style="color:var(--wine)">📍 ver</small></b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>${tmrHTML(o)}
-  <p style="margin:2px 0 8px;color:var(--mut)">${esc(o.bairro||'')} · ${R(o.total)} · ${esc(o.pag)}</p>${onlItems(o.items)}
-  <div class="row"><button class="lnk" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`)).join(''):'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}
+ ${and.length?`<div class="notas">${and.map(o=>{const n=(o.items||[]).reduce((t,i)=>t+(+i.qty||0),0);return`<div class="nota" data-od="${esc(o.id)}" role="button" tabindex="0">
+  <div class="nh"><b>#${pad(o.n)}</b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
+  <div class="nb">${tmrHTML(o,1)}<div class="ni"><b>${esc(o.cli||'')}</b><small>${esc(o.bairro||'')}</small><small>${n} ite${n===1?'m':'ns'} · ${R(o.total)}</small><small>${esc(o.pag||'')}</small></div></div>
+  <button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="width:100%;min-height:50px;font-size:16px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`}).join('')}</div><p class="hint" style="margin:6px 0 0">Toque na nota para ver tudo: endereço, mapa, itens e telefone.</p>`:'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}
  ${sai.length?`<h3 style="margin:16px 0 4px">Saíram para entrega</h3>`+sai.map(o=>`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:48px;align-items:center"><span>#${pad(o.n)} · <u>${esc(o.cli)}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small>${o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`).join(''):''}`;}
 const isDel=()=>location.hash==='#delivery';
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
@@ -1605,12 +1614,12 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`;tmrTick()}
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
 const PRAZO=()=>+ls.get('dlPrazo',40),ALERTA=()=>+ls.get('dlAlerta',20);
-function tmrHTML(o){return`<div class="tmr" data-t0="${o.at}"></div>`}
+function tmrHTML(o,sm){return`<div class="tmr${sm?' sm':''}" data-t0="${o.at}"></div>`}
 function tmrTick(){const now=Date.now(),P=PRAZO()*60000,A=ALERTA()*60000,C=2*Math.PI*42;
  document.querySelectorAll('.tmr[data-t0]').forEach(el=>{const left=+el.dataset.t0+P-now,neg=left<0,a=Math.abs(left),m=Math.floor(a/60000),sx=Math.floor(a%60000/1000);
   const st=neg?'late':left<=A?'red':'ok',fr=Math.min(1,Math.max(0,(now-el.dataset.t0)/P));
   if(!el.firstChild){el.innerHTML=`<svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="42" class="tr"/><circle cx="50" cy="50" r="42" class="ar" stroke-dasharray="${C.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="48" text-anchor="middle" class="tt"></text><text x="50" y="68" text-anchor="middle" class="ts"></text></svg><div class="tl"><b></b><small></small></div>`}
-  if(el.dataset.st!==st){el.dataset.st=st;el.className='tmr '+st}
+  if(el.dataset.st!==st){el.dataset.st=st;el.classList.remove('ok','red','late');el.classList.add(st)}
   el.querySelector('.ar').setAttribute('stroke-dashoffset',(C*(1-fr)).toFixed(1));
   el.querySelector('.tt').textContent=(neg?'+':'')+m+':'+String(sx).padStart(2,'0');el.querySelector('.ts').textContent=neg?'atraso':'min';
   el.querySelector('.tl b').textContent=neg?'⏰ ATRASADO!':left<=A?'⚠️ Corre! Tempo acabando':'⏱️ No prazo';
@@ -1619,14 +1628,14 @@ setInterval(tmrTick,1000);
 // detalhes do pedido do site: endereço, mapinha, telefone (também depois que saiu para entrega)
 function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.tel||'').replace(/\D/g,'');
  $('#mB').innerHTML=`<div class="top"><h2>#${pad(o.n)} · ${esc(o.cli||'')}</h2>${X}</div>
- <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>
+ <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>${o.onlSt==='aceito'||o.onlSt==='preparo'?tmrHTML(o)+`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`:`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}">Reimprimir</button></div>`}
  <h3 style="margin:14px 0 4px">Endereço</h3><p style="margin:0;font-size:18px">${esc(endTxt(o.end)||'(só a localização)')}${o.bairro?'<br><b>'+esc(o.bairro)+'</b>':''}</p>
  ${q?locMap(q).replace('id="locMap"','')+`<p style="margin:12px 0 6px;font-weight:700">Abrir a rota no:</p><div class="row" style="margin:0"><a class="btn gold" href="https://www.google.com/maps/dir/?api=1&destination=${esc(q)}&travelmode=driving" target="_blank" rel="noopener" style="flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none">🗺️ Google Maps</a><a class="btn" href="https://waze.com/ul?ll=${esc(q)}&navigate=yes" target="_blank" rel="noopener" style="flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:#33ccff;color:#06283d;border-color:#33ccff">🚗 Waze</a></div>`:'<p style="margin:8px 0 0;color:var(--mut)">O cliente não mandou a localização.</p>'}
  ${tel?`<h3 style="margin:16px 0 4px">Telefone</h3><div class="row"><a class="btn alt" href="tel:${esc(tel)}" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">📞 Ligar</a><a class="btn alt" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(o.tel)}</p>`:''}
  <h3 style="margin:16px 0 4px">Pedido</h3>${onlItems(o.items||[])}
- <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB')}
+ <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB');tmrTick()}
 const onlClick=async e=>{
- {const od=e.target.closest('[data-od]');if(od){const o=ORD.find(x=>x.id===od.dataset.od);if(o)onlDet(o);return}}
+ {const od=e.target.closest('[data-od]');if(od&&!e.target.closest('button,a')){const o=ORD.find(x=>x.id===od.dataset.od);if(o)onlDet(o);return}}
  const a=e.target.closest('[data-oa]'),rj=e.target.closest('[data-or]'),nx=e.target.closest('[data-on]'),rp=e.target.closest('[data-orp]');
  if(a){const id=a.dataset.oa,d=ONLP[id];if(!d)return;if(!CX&&!delMode()){close('ovA');return openCaixa(true)}if(needFn())return;
   a.disabled=true;a.textContent='Imprimindo…';
@@ -1646,6 +1655,7 @@ const onlClick=async e=>{
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}): ${ONLST[o.onlSt]}`);toast(`#${pad(o.n)}: ${ONLST[o.onlSt]}`);onlProc();onlList()}
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso')}catch(err){toast('Falha ao imprimir')}}};
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
+$('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}});
 $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;renderDel()}
  if(e.target.id==='dlPrazo'||e.target.id==='dlAlerta'){ls.set(e.target.id,+e.target.value);tmrTick();toast('Contador ajustado')}});
 $('#dlPg').addEventListener('click',e=>{
