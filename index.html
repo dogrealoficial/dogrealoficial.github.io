@@ -104,6 +104,11 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt{display:flex;align-items:center;gap:12px;min-height:50px;border-bottom:1px solid var(--line);cursor:pointer}
 .opt input{width:22px;min-height:22px;height:22px;accent-color:var(--wine);flex:none}
 .opt span{flex:1}
+.sabg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:6px}
+.sab{position:relative;min-height:84px;border-radius:16px;border:3px solid var(--line);background:none;font:inherit;font-size:18px;font-weight:800;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 6px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
+.sab i{width:26px;height:26px;border-radius:50%;background:var(--sc)}
+.sab.on{border-color:var(--sc);background:var(--sc);color:#fff}.sab.on i{background:#fff;box-shadow:inset 0 0 0 7px var(--sc)}
+.sab.on::after{content:'✓';position:absolute;top:6px;right:10px;font-size:18px}
 .chq{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 4px;font:inherit;color:inherit;text-align:left;min-height:56px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .chq .rdo{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut);flex:none;position:relative}
 .chq.on{background:rgba(128,0,32,.07);font-weight:700}.chq.on .rdo{border-color:var(--wine)}
@@ -544,6 +549,7 @@ function renderBag(){setTimeout(()=>{try{onlBar()}catch(e){}});const n=cart.redu
 
 /* ---- janela do produto (cliente e balcão) ---- */
 let cur=null;
+const SABC=c=>/morango/i.test(c)?'#e0567a':/ovomaltine/i.test(c)?'#f28c1b':/chocolate/i.test(c)?'#5a2a18':/baunilha|creme/i.test(c)?'#e9c46a':'#6b0103';
 function openProd(id,mode,ei){
  const p=prod(id);if(!p)return;const old=ei!=null?(mode==='cli'?cart:T.items)[ei]:null;
  const dv=mode==='pdv'&&T.tipo==='Para viagem';
@@ -553,7 +559,7 @@ function openProd(id,mode,ei){
  $('#mProd').innerHTML=`<div class="top"><h2>${esc(p.nome)}</h2>${X}</div>
   ${mode==='cli'?`<div class="mpic">${picOf(p)}</div>`:''}
   <p style="color:var(--mut);margin:6px 0 4px">${esc(p.desc)}</p><b class="money" style="color:var(--wine2);font-size:19px">${R(p.preco)}</b>
-  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}</span></button>`).join('')}</div>`:''}
+  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${/sabor/i.test(p.escT||'')?`<div class="sabg">${p.esc.map(c=>`<button type="button" class="sab ${c===cur.ch?'on':''}" data-ch="${esc(c)}" style="--sc:${SABC(c)}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`:p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}</span></button>`).join('')}</div>`:''}
   ${ing.length?`<div class="blk"><h3>Quer tirar algum ingrediente? <small>toque para tirar</small></h3><div class="rm">${ing.map(i=>`<button data-rm="${esc(i)}" class="${cur.rm.has(i)?'on':''}">${esc(i)}</button>`).join('')}</div></div>`:''}
   ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qbig"><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button><b id="ac${i}" class="${cur.ad[i]?'':'z'}">${cur.ad[i]}</b><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button></div></div>`).join('')}</div>`:''}
   <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="Ex.: bem passado, molho à parte">${esc(old?.obs||'')}</textarea></div>
