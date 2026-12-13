@@ -302,6 +302,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
         <div class="seg" id="pPag"></div>
         <div id="pTroco"></div>
         <div id="pTax"></div>
+        <div id="pDesc"></div>
         <div class="tot big" style="margin-top:8px"><span>Total</span><span class="money" id="pTot"></span></div>
         <button class="btn gold big" id="pPrint">Finalizar e imprimir</button>
         <div class="row" style="margin-top:8px"><button class="btn ghost" id="pClear">Limpar</button><button class="btn alt" id="pSave">Finalizar sem imprimir</button></div>
@@ -607,13 +608,26 @@ const tTaxa=()=>0;
 function renderTicket(){
  $('#pNum').textContent='#'+pad(nextNum());$('#pHora').textContent=hm(Date.now());
  $('#pItems').innerHTML=T.items.length?T.items.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-tq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-tq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Toque nos produtos para montar o pedido.</p>';
- const tot=sum(T.items)+tTaxa();
+ const tot=sum(T.items)-tDesc()+tTaxa(),dv=tDesc();
+ $('#pDesc').innerHTML=!T.items.length?'':dv?`<div class="tot"><span>Desconto${T.dm?' ('+esc(T.dm)+')':''} <button class="lnk" id="pDx">tirar</button></span><span class="money down">− ${R(dv)}</span></div>`:'<button class="lnk" id="pDa" style="margin-top:6px">+ Aplicar desconto</button>';
  $('#pTax').innerHTML=tTaxa()?`<div class="tot"><span>Taxa de entrega</span><span class="money">${R(tTaxa())}</span></div>`:'';
  $('#pTroco').innerHTML=T.pag==='Dinheiro'?`<div class="row" style="margin-top:8px"><input id="pRec" inputmode="decimal" placeholder="Valor recebido" value="${esc(T.rec)}" style="flex:1"><span id="pTr" class="money" style="font-weight:700"></span></div>`:'';
  updTroco();$('#pTot').textContent=R(tot);
  $('#pPrint').disabled=$('#pSave').disabled=!T.items.length;
 }
-function updTroco(){const el=$('#pTr');if(!el)return;const r=num(T.rec),tot=sum(T.items)+tTaxa();el.textContent=r?(r>=tot?'Troco '+R(r-tot):'Falta '+R(tot-r)):'';el.style.color=r&&r<tot?'var(--bad)':''}
+/* desconto: precisa de gerente (no modo gerente, vai direto) */
+const tDesc=()=>{const sub=sum(T.items);if(!T.dv||!sub)return 0;return Math.min(sub,Math.round((T.dk==='%'?sub*T.dv/100:T.dv)*100)/100)};
+function descModal(){let k=T.dk||'R$';
+ const draw=()=>{$('#mB').innerHTML=`<div class="top"><h2>Desconto</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">Pedido de ${R(sum(T.items))}</p>
+  <div class="seg" style="margin-top:12px"><button data-dk="R$" class="${k==='R$'?'on':''}">Em reais (R$)</button><button data-dk="%" class="${k==='%'?'on':''}">Em porcentagem (%)</button></div>
+  <label class="f">${k==='%'?'Quantos por cento?':'Quantos reais de desconto?'}</label><input id="dV" inputmode="decimal" placeholder="${k==='%'?'Ex.: 10':'Ex.: 5,00'}">
+  <label class="f">Motivo <small style="color:var(--mut)">(opcional)</small></label><input id="dM" placeholder="Ex.: cliente fiel, lanche demorou">
+  <button class="btn gold" id="dGo" style="width:100%;margin-top:16px;min-height:54px">Aplicar desconto</button>`;open('ovB');$('#dV').focus()};draw();
+ $('#mB').onclick=e=>{const b=e.target.closest('[data-dk]');if(b){k=b.dataset.dk;draw();return}
+  if(e.target.id==='dGo'){const v=num($('#dV').value);if(!(v>0))return toast('Digite o valor do desconto');if(k==='%'&&v>100)return toast('No máximo 100%');
+   T.dk=k;T.dv=v;T.dm=$('#dM').value.trim();T.dPor=FN&&FN.id==='gerente'?FN.nome:(gWho||'Gerente');$('#mB').onclick=null;close('ovB');renderTicket();toast('Desconto de '+R(tDesc())+' aplicado')}}}
+$('#pDesc').addEventListener('click',e=>{if(e.target.id==='pDa')gerente('Dar desconto',descModal);if(e.target.id==='pDx'){T.dv=0;T.dm='';renderTicket()}});
+function updTroco(){const el=$('#pTr');if(!el)return;const r=num(T.rec),tot=sum(T.items)-tDesc()+tTaxa();el.textContent=r?(r>=tot?'Troco '+R(r-tot):'Falta '+R(tot-r)):'';el.style.color=r&&r<tot?'var(--bad)':''}
 $('#pTroco').addEventListener('input',e=>{if(e.target.id==='pRec'){T.rec=e.target.value;updTroco()}});
 $('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-pc]');if(b){pCat=b.dataset.pc;renderPdv()}});
 $('#pTiles').addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b)return;const p=prod(b.dataset.pp);
@@ -629,10 +643,11 @@ function moveStock(o,sign){o.items.forEach(i=>{const p=prod(i.pid);if(!p)return;
 function finish(S=T){
  if(!CX){openCaixa(true);return null}
  if(needFn())return null;
- const sub=sum(S.items);
- const o={id:Date.now().toString(36),n:nextNum(),at:Date.now(),tipo:orderTipo(S.items),cli:(S.cli||'').trim(),end:'',pag:S.pag,items:S.items,sub,taxa:0,total:sub,cx:CX.id,func:who()};
+ const sub=sum(S.items),desc=S===T?tDesc():0;
+ const o={id:Date.now().toString(36),n:nextNum(),at:Date.now(),tipo:orderTipo(S.items),cli:(S.cli||'').trim(),end:'',pag:S.pag,items:S.items,sub,taxa:0,total:Math.round((sub-desc)*100)/100,cx:CX.id,func:who()};
+ if(desc){o.desc=desc;o.descMot=S.dm||'';o.descPor=S.dPor||''}
  ORD.push(o);sv.ord();moveStock(o,1);
- syncOrder(o);ev('venda',`Pedido #${pad(o.n)} · ${o.pag} · ${itemsTxt(o.items)}`,o.total);
+ syncOrder(o);ev('venda',`Pedido #${pad(o.n)} · ${o.pag} · ${itemsTxt(o.items)}${desc?` · desconto de ${R(desc)}${o.descMot?' ('+o.descMot+')':''}, autorizado por ${o.descPor}`:''}`,o.total);
  const low=EST.filter(e=>e.qtd<=e.min).length;
  if(S===T)clearT();else{cart=[];ls.set('cart',cart);ck.nome='';ck.rec='';ls.set('ck',ck);renderBag();close('ovCart')}
  if(low)setTimeout(()=>toast(`Atenção: ${low} ${low>1?'itens':'item'} do estoque acabando`),2900);
@@ -913,7 +928,7 @@ function ticketLines(o){
   [['COMER NA LOJA',i=>i.loja??i.qty],['PARA VIAGEM',i=>i.via||0]].forEach(([t,f],k)=>{const its=o.items.filter(i=>f(i)>0);if(!its.length)return;
    const n=its.reduce((s,i)=>s+f(i),0);if(k)L.push(eq);L.push('@C@B'+t+' ('+n+(n>1?' ITENS':' ITEM')+')',eq);its.forEach(i=>item(i,f(i)))})}
  else o.items.forEach(i=>item(i,i.qty));
- L.push(ln);if(pr){o.taxa&&L.push(two('Entrega',R(o.taxa)));L.push('@B'+two('TOTAL',R(o.total)))}
+ L.push(ln);if(pr){o.desc&&L.push(two('Subtotal',R(o.sub)),two('Desconto','- '+R(o.desc)));o.taxa&&L.push(two('Entrega',R(o.taxa)));L.push('@B'+two('TOTAL',R(o.total)))}
  L.push('Pagamento: '+plain(o.pag));return L;
 }
 function cxLines(c){const r=c.res,ln='-'.repeat(W());
@@ -1358,6 +1373,7 @@ $('#pnPg').addEventListener('click',e=>{
   $('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${new Date(o.at).toLocaleString('pt-BR')} · ${esc(o.loja||'')}${o.func?' · atendido por <b>'+esc(o.func)+'</b>':''}</p>
   ${o.cancel?`<div class="closed"><span>Cancelado${o.cancelPor?' por '+esc(o.cancelPor):''}${o.cancelAt?' às '+hm(o.cancelAt):''}</span></div>`:''}
   ${o.items.map(i=>`<div class="it"><div class="t"><b>${i.qty}x ${esc(i.nome)}</b><small>${itemSub(i)}</small></div><span class="money">${R(i.preco*i.qty)}</span></div>`).join('')}
+  ${o.desc?`<div class="tot"><span>Desconto${o.descMot?' ('+esc(o.descMot)+')':''}${o.descPor?' · autorizado por <b>'+esc(o.descPor)+'</b>':''}</span><span class="money down">− ${R(o.desc)}</span></div>`:''}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag)}</span><span class="money">${R(o.total)}</span></div>
   <button class="btn alt" id="poPap" style="width:100%;margin-top:12px">Ver como saiu no papel</button>`;open('ovA');$('#poPap').onclick=()=>showPaper(ticketLines(o),'Pedido #'+pad(o.n))}
 });
