@@ -104,6 +104,10 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt{display:flex;align-items:center;gap:12px;min-height:50px;border-bottom:1px solid var(--line);cursor:pointer}
 .opt input{width:22px;min-height:22px;height:22px;accent-color:var(--wine);flex:none}
 .opt span{flex:1}
+.lmap{position:relative;height:170px;margin-top:8px;border-radius:14px;overflow:hidden;background:#e8e4dc;border:2px solid var(--line)}
+.lmap img{position:absolute;width:256px;height:256px;max-width:none}
+.lmap i{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--wine);border:4px solid #fff;box-shadow:0 0 0 8px rgba(107,1,3,.25),0 2px 6px rgba(0,0,0,.4)}
+.lmap small{position:absolute;right:4px;bottom:2px;font-size:10px;background:rgba(255,255,255,.8);padding:0 4px;border-radius:4px}
 .locok{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(29,143,78,.1);color:var(--ok)}
 .maplink{display:inline-block;margin-top:4px;padding:6px 12px;border-radius:999px;background:var(--wine);color:#fff!important;font-weight:700;text-decoration:none}
 .sabg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:6px}
@@ -686,13 +690,23 @@ function okSet(k,v){OK[k]=v;const el=$(`#mCart [data-ok="${k}"]`);if(el&&documen
 function okBairro(...nomes){const bs=bairros();nomes=nomes.filter(Boolean);if(!nomes.length)return'';
  if(!bs.length){okSet('bairro',nomes[0]);return nomes[0]}
  for(const n of nomes){const b=bs.find(x=>nrm(x.n)===nrm(n))||bs.find(x=>nrm(n).includes(nrm(x.n))||nrm(x.n).includes(nrm(n)));if(b){OK.bairro=b.n;return b.n}}return''}
+// mapinha dentro da própria tela (sem abrir outra janela)
+function locMap(loc){const [la,lo]=String(loc||'').split(',').map(Number);if(!isFinite(la)||!isFinite(lo))return'<div id="locMap"></div>';const z=17,n=2**z;
+ const x=(lo+180)/360*256*n,r=la*Math.PI/180,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*256*n,tx=Math.floor(x/256),ty=Math.floor(y/256);let t='';
+ for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)t+=`<img alt="" src="https://tile.openstreetmap.org/${z}/${tx+i}/${ty+j}.png" style="left:calc(50% + ${Math.round((tx+i)*256-x)}px);top:calc(50% + ${Math.round((ty+j)*256-y)}px)">`;
+ return`<div id="locMap" class="lmap">${t}<i></i><small>© OpenStreetMap</small></div>`}
 const fmtCep=c=>{c=String(c||'').replace(/\D/g,'').slice(0,8);return c.length>5?c.slice(0,5)+'-'+c.slice(5):c};
-async function locAddr(lat,lon){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt-BR&lat=${lat}&lon=${lon}`);if(!r.ok)throw 0;const a=(await r.json()).address||{};
+const fetchT=(u,ms)=>Promise.race([fetch(u),new Promise((_,n)=>setTimeout(()=>n(new Error('tempo')),ms))]);
+async function geoRev(lat,lon){
+ try{const r=await fetchT(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt-BR&lat=${lat}&lon=${lon}`,5000);if(r.ok){const a=(await r.json()).address;if(a&&(a.road||a.suburb))return a}}catch(e){}
+ const r=await fetchT(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&lang=default`,6000);const f=((await r.json()).features||[])[0];const p=f&&f.properties||{};
+ return{road:p.street||(p.type==='street'?p.name:''),house_number:p.housenumber,suburb:p.district||p.locality,postcode:p.postcode}}
+async function locAddr(lat,lon){try{const a=await geoRev(lat,lon);
  const rua=a.road||a.pedestrian||a.residential||a.footway||'',bai=[a.suburb,a.neighbourhood,a.quarter,a.city_district,a.village].filter(Boolean);
  if(rua)OK.end=rua+', '+(a.house_number||'');if(a.postcode)OK.cep=fmtCep(a.postcode);const ok=okBairro(...bai);
  locMsg=rua?(a.house_number?'Endereço preenchido pela localização. Confira.':'Endereço preenchido. Coloque o número da casa e confira.'):'Não achamos a rua. Escreva o endereço.';
  if(bai.length&&!ok&&bairros().length)locMsg+=` Bairro encontrado: ${bai[0]}. Escolha na lista.`;
- ls.set('onlCk',OK);renderOnl();if(rua&&!a.house_number)setTimeout(()=>{const el=$('#mCart [data-ok="end"]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},100)}catch(e){locMsg='';}}
+ ls.set('onlCk',OK);renderOnl();if(rua&&!a.house_number&&!OK.end.replace(/^.*,\s*/,''))setTimeout(()=>{const el=$('#mCart [data-ok="end"]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},100)}catch(e){locMsg='Não deu para achar o endereço sozinho. Escreva a rua e o número.';renderOnl()}}
 let cepT;async function cepBusca(c){c=c.replace(/\D/g,'');if(c.length!==8)return;try{const r=await fetch(`https://viacep.com.br/ws/${c}/json/`);const d=await r.json();if(d.erro)return toast('CEP não encontrado');
  if(d.logradouro&&!nrm(OK.end).startsWith(nrm(d.logradouro))){OK.end=d.logradouro+', '}const ok=okBairro(d.bairro);
  locMsg=d.logradouro?'Endereço preenchido pelo CEP. Coloque o número da casa e confira.':'';if(d.bairro&&!ok&&bairros().length)locMsg+=` Bairro do CEP: ${d.bairro}. Escolha na lista.`;
@@ -712,7 +726,7 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  <h3 style="margin:18px 0 0">Entrega</h3>
  <label class="f">Seu nome</label><input data-ok="nome" value="${esc(OK.nome)}" autocomplete="name" maxlength="50">
  <label class="f">Telefone (WhatsApp)</label><input data-ok="tel" value="${esc(OK.tel)}" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" maxlength="20">
- ${OK.loc?`<div class="locok"><span>📍 <b>${OK.locAc>60?'Localização aproximada':'Localização enviada'}</b> <a href="https://maps.google.com/?q=${esc(OK.loc)}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">conferir no mapa</a></span><button class="lnk" id="okLocX" style="color:var(--bad)">Tirar</button></div>${OK.locAc>60?`<p style="margin:6px 0 0;font-size:14px;color:var(--bad)">Ficou longe do exato. No iPhone: <b>Ajustes → Privacidade → Serviços de Localização → Safari → ligue “Localização Exata”</b> e toque em <button class="lnk" id="okLoc" style="color:var(--wine);font-weight:800;padding:0">tentar de novo</button>.</p>`:''}`:`<button class="btn alt" id="okLoc" style="width:100%;margin-top:8px;min-height:50px" ${locBusy?'disabled':''}>${locBusy?'Pegando a localização exata…':'📍 Enviar minha localização atual'}</button>`}
+ ${OK.loc?`<div class="locok"><span>📍 <b>${OK.locAc>60?'Localização aproximada':'Localização enviada'}</b></span><button class="lnk" id="okLocX" style="color:var(--bad)">Tirar</button></div>${locMap(OK.loc)}${OK.locAc>60?`<p style="margin:6px 0 0;font-size:14px;color:var(--bad)">Ficou longe do exato. No iPhone: <b>Ajustes → Privacidade → Serviços de Localização → Safari → ligue “Localização Exata”</b> e toque em <button class="lnk" id="okLoc" style="color:var(--wine);font-weight:800;padding:0">tentar de novo</button>.</p>`:''}`:`<button class="btn alt" id="okLoc" style="width:100%;margin-top:8px;min-height:50px" ${locBusy?'disabled':''}>${locBusy?'Pegando a localização exata…':'📍 Enviar minha localização atual'}</button>`}
  <label class="f">CEP <small style="color:var(--mut)">(opcional)</small></label><input data-ok="cep" value="${esc(OK.cep)}" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9">${locMsg?`<p style="margin:4px 0 0;font-size:14px;color:var(--mut)">${esc(locMsg)}</p>`:''}
  <label class="f">Bairro</label>${bs.length?`<select data-ok="bairro"><option value="">Escolha o seu bairro</option>${bs.map(b=>`<option value="${esc(b.n)}" ${OK.bairro===b.n?'selected':''}>${esc(b.n)} · entrega ${+b.t?R(+b.t):'grátis'}</option>`).join('')}</select><p style="margin:4px 0 0;color:var(--mut);font-size:14px">Seu bairro não está na lista? Ainda não entregamos aí.</p>`:`<input data-ok="bairro" value="${esc(OK.bairro)}" maxlength="40">`}
  <label class="f">Rua e número</label><input data-ok="end" value="${esc(OK.end)}" autocomplete="street-address" placeholder="Ex.: Rua das Flores, 120" maxlength="120">
@@ -745,12 +759,15 @@ $('#mCart').addEventListener('click',async e=>{
  const t=e.target.closest('[data-okt]');if(t){OK.pag=t.dataset.okt;ls.set('onlCk',OK);return renderOnl()}
  if(e.target.id==='okLocX'){OK.loc='';OK.locAc=0;locMsg='';ls.set('onlCk',OK);return renderOnl()}
  if(e.target.id==='okLoc'){if(locBusy)return;if(!navigator.geolocation)return toast('Este celular não deixou pegar a localização. Escreva o endereço.');
-  // fica ouvindo o GPS por até 12 segundos e guarda a leitura mais exata (para quando chegar a 5 m)
-  locBusy=true;OK.loc='';renderOnl();let best=null,wid=null,tm=null;
-  const fim=()=>{if(!locBusy)return;locBusy=false;navigator.geolocation.clearWatch(wid);clearTimeout(tm);
-   if(best){OK.loc=best.latitude.toFixed(6)+','+best.longitude.toFixed(6);OK.locAc=Math.round(best.accuracy||0);ls.set('onlCk',OK);toast('Localização enviada');locMsg='Buscando o endereço…';locAddr(best.latitude.toFixed(6),best.longitude.toFixed(6))}renderOnl()};
-  wid=navigator.geolocation.watchPosition(pos=>{if(!best||pos.coords.accuracy<best.accuracy)best=pos.coords;if(best.accuracy<=5)fim()},
-   err=>{if(best)return fim();locBusy=false;navigator.geolocation.clearWatch(wid);clearTimeout(tm);renderOnl();toast(err.code===1?'Você não permitiu a localização. Para liberar: Ajustes → Privacidade → Serviços de Localização → Safari. Ou escreva o endereço.':'Não deu para pegar a localização. Tente de novo ou escreva o endereço.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  // 1ª leitura do GPS: já preenche o endereço na hora; depois continua afinando o ponto em silêncio por até 12 s
+  locBusy=true;OK.loc='';locMsg='';renderOnl();let best=null,wid=null,tm=null,got=false;
+  const put=c=>{OK.loc=c.latitude.toFixed(6)+','+c.longitude.toFixed(6);OK.locAc=Math.round(c.accuracy||0);ls.set('onlCk',OK)};
+  const fim=()=>{navigator.geolocation.clearWatch(wid);clearTimeout(tm);if(locBusy){locBusy=false;renderOnl()}};
+  wid=navigator.geolocation.watchPosition(pos=>{const c=pos.coords,first=!got;if(best&&c.accuracy>=best.accuracy)return;best=c;put(c);
+    if(first){got=true;locBusy=false;locMsg='Buscando o endereço…';renderOnl();locAddr(c.latitude.toFixed(6),c.longitude.toFixed(6))}
+    else{const m=$('#locMap');if(m)m.outerHTML=locMap(OK.loc)}
+    if(c.accuracy<=5)fim()},
+   err=>{if(got)return fim();locBusy=false;navigator.geolocation.clearWatch(wid);clearTimeout(tm);renderOnl();toast(err.code===1?'Você não permitiu a localização. Para liberar: Ajustes → Privacidade → Serviços de Localização → Safari. Ou escreva o endereço.':'Não deu para pegar a localização. Tente de novo ou escreva o endereço.')},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
   tm=setTimeout(fim,12000);return}
  if(e.target.id==='okNovo'){ls.set('lastOnl',null);return renderOnl()}
  if(e.target.id==='okClr')return ask('Tirar todos os itens da sacola?','Esvaziar',()=>{cart=[];ls.set('cart',cart);okPagReset();renderBag();renderOnl();open('ovCart');toast('Sacola vazia')},true);
