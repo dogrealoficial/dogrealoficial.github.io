@@ -104,6 +104,10 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt{display:flex;align-items:center;gap:12px;min-height:50px;border-bottom:1px solid var(--line);cursor:pointer}
 .opt input{width:22px;min-height:22px;height:22px;accent-color:var(--wine);flex:none}
 .opt span{flex:1}
+.chq{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 4px;font:inherit;color:inherit;text-align:left;min-height:56px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.chq .rdo{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut);flex:none;position:relative}
+.chq.on{background:rgba(128,0,32,.07);font-weight:700}.chq.on .rdo{border-color:var(--wine)}
+.chq.on .rdo::after{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--wine)}
 .rm{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .rm button{min-height:40px;border:2px solid var(--line);background:var(--card);border-radius:99px;padding:4px 12px;font-size:15px}
 .rm button.on{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
@@ -536,7 +540,7 @@ function openProd(id,mode,ei){
  $('#mProd').innerHTML=`<div class="top"><h2>${esc(p.nome)}</h2>${X}</div>
   ${mode==='cli'?`<div class="mpic">${picOf(p)}</div>`:''}
   <p style="color:var(--mut);margin:6px 0 4px">${esc(p.desc)}</p><b class="money" style="color:var(--wine2);font-size:19px">${R(p.preco)}</b>
-  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${p.esc.map((c,i)=>`<label class="opt"><input type="radio" name="ch" value="${esc(c)}" ${c===cur.ch?'checked':''}><span>${esc(c)}</span></label>`).join('')}</div>`:''}
+  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}</span></button>`).join('')}</div>`:''}
   ${ing.length?`<div class="blk"><h3>Quer tirar algum ingrediente? <small>toque para tirar</small></h3><div class="rm">${ing.map(i=>`<button data-rm="${esc(i)}" class="${cur.rm.has(i)?'on':''}">${esc(i)}</button>`).join('')}</div></div>`:''}
   ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qbig"><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button><b id="ac${i}" class="${cur.ad[i]?'':'z'}">${cur.ad[i]}</b><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button></div></div>`).join('')}</div>`:''}
   <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="Ex.: bem passado, molho à parte">${esc(old?.obs||'')}</textarea></div>
@@ -550,7 +554,7 @@ const curUnit=()=>cur.p.preco+cur.ad.reduce((s,n,i)=>s+n*(addsOf(cur.p.cat)[i]?.
 const gAdds=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).map(([k,n])=>(n>1?n+'x ':'')+k).join(', ')};
 $('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const i=+b.dataset.ac;cur.ad[i]=Math.max(0,Math.min(20,cur.ad[i]+ +b.dataset.d));$('#ac'+i).textContent=cur.ad[i];$('#ac'+i).classList.toggle('z',!cur.ad[i]);updProd()});
 function updProd(){const n=cur.loja+cur.via;['loja','via'].forEach(k=>{const b=$('#mq-'+k);if(!b)return;b.textContent=cur[k];b.classList.toggle('z',!cur[k])});$('#mTot').textContent=n?R(curUnit()*n):'';$('#mAdd').classList.toggle('dim',!n)}
-$('#mProd').addEventListener('change',e=>{const t=e.target;if(t.name==='ch')cur.ch=t.value});
+$('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ch]');if(!b)return;cur.ch=b.dataset.ch;$('#mProd').querySelectorAll('[data-ch]').forEach(x=>x.classList.toggle('on',x===b))});
 $('#mProd').addEventListener('click',e=>{
  const qz=e.target.closest('[data-qz]');if(qz){cur[qz.dataset.qz]=0;updProd()}
  const q=e.target.closest('[data-q]');if(q){const k=q.dataset.q;cur[k]=Math.max(0,cur[k]+(+q.dataset.d));updProd()}
