@@ -1124,7 +1124,7 @@ function ticketLines(o){
  const pr=cfg.prices==='1',L=[],ln='-'.repeat(W());
  L.push('@C@BDOG REAL','@C@BPEDIDO #'+pad(o.n),'@C@B'+plain(o.tipo.toUpperCase()+(o.cli?' - '+(o.tipo==='Mesa'?'MESA ':'')+o.cli:'')));
  o.online&&L.push('@C@B*** PEDIDO PELO SITE ***');o.tel&&L.push('@BTel: '+plain(o.tel));o.end&&L.push(...wrap('Entrega: '+(endTxt(o.end)||'(ver localizacao)'),''));o.end&&endMap(o.end)&&L.push('@BCliente mandou a LOCALIZACAO','(abrir no tablet: Abrir no mapa)');o.bairro&&L.push('@BBairro: '+plain(o.bairro));
- L.push('@C'+new Date(o.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}));o.func&&L.push('@CAtendente: '+plain(o.func));L.push(ln);
+ {const t=new Date(o.at);L.push('@CData: '+t.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+'  Hora: '+t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}o.func&&L.push('@CAtendente: '+plain(o.func));L.push(ln);
  const item=(i,q)=>{L.push('@B'+(pr?two(q+'x '+i.nome,R(i.preco*q)):plain(q+'x '+i.nome)));
   i.ch&&L.push('   > '+plain(i.ch.toUpperCase()));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),'   '));
   i.sem?.length&&L.push(...wrap('@BSEM: '+i.sem.join(', ').toUpperCase(),'   ').map(s=>s.replace('   @B','@B   ')));
