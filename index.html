@@ -584,7 +584,7 @@ const itemSub=(i,nc)=>itemLines(i).slice(nc?1:0).map(esc).join('<br>');
 const ck=Object.assign({nome:'',pag:'Pix',rec:''},ls.get('ck',{}));
 const cartS=()=>({items:cart,cli:ck.nome,pag:ck.pag});
 $('#bagBtn').onclick=()=>{renderCart();open('ovCart');if(location.hash.slice(1)===''&&!isLoja())pubLoad(true)};
-setInterval(()=>{if(location.hash.slice(1)===''&&!document.hidden)pubLoad()},30000);
+setInterval(()=>{if(location.hash.slice(1)===''&&!document.hidden&&!isLoja())pubLoad()},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash.slice(1)==='')pubLoad(true)});
 // aparelho da loja = já tem senha de gerente, funcionários ou painel conectado
 const isLoja=()=>!!(ls.get('gp',null)||ls.get('funcs',[]).length||ls.get('cl',{}).on);
@@ -621,7 +621,7 @@ const fromFS=x=>'stringValue'in x?x.stringValue:'integerValue'in x?+x.integerVal
 async function fsGet(path){const r=await fetch(FSR()+'/'+path+'?key='+FBC.apiKey,{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return fromFS({mapValue:{fields:(await r.json()).fields||{}}})}
 async function fsCreate(col,id,data){const r=await fetch(FSR()+'/'+col+'?documentId='+encodeURIComponent(id)+'&key='+FBC.apiKey,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fields:toFS(data).mapValue.fields})});if(!r.ok)throw new Error('http '+r.status)}
 const PUB={aberto:null,at:0};
-async function pubLoad(force){if(!force&&Date.now()-PUB.at<30000)return;PUB.at=Date.now();
+async function pubLoad(force){if(!force&&Date.now()-PUB.at<8000)return;PUB.at=Date.now();
  try{const c=await fsGet('publico/cardapio');if(c.menuJ&&!isLoja()){const m=JSON.parse(c.menuJ);if(m&&m.prods){D=m;ls.set('menuPub',m)}}}catch(e){}
  try{const st=await fsGet('publico/status');PUB.aberto=!!st.aberto&&Math.abs(Date.now()-st.at)<6*60000}catch(e){PUB.aberto=e.message==='http 404'?false:null}
  if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
