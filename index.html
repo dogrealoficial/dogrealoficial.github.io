@@ -642,6 +642,7 @@ function clearT(){T={items:[],tipo:T.tipo,cli:'',end:'',pag:'Pix',rec:''};$('#pC
 function moveStock(o,sign){o.items.forEach(i=>{const p=prod(i.pid);if(!p)return;Object.entries(p.usa||{}).forEach(([id,q])=>{const e=est(id);if(e)e.qtd=Math.round((e.qtd-sign*q*i.qty)*1000)/1000})});sv.est()}
 function finish(S=T){
  if(!CX){openCaixa(true);return null}
+ if(velhoAsk())return null;
  if(needFn())return null;
  const sub=sum(S.items),desc=S===T?tDesc():0;
  const o={id:Date.now().toString(36),n:nextNum(),at:Date.now(),tipo:orderTipo(S.items),cli:(S.cli||'').trim(),end:'',pag:S.pag,items:S.items,sub,taxa:0,total:Math.round((sub-desc)*100)/100,cx:CX.id,func:who()};
