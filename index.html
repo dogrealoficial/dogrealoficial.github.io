@@ -222,6 +222,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pntab{margin:16px 0 14px}
 .pntab button{font-weight:700;background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .pntab button.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.btn.dim{opacity:.55}
 .fchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .fchips button{min-height:40px;border:2px solid var(--line);background:var(--card);border-radius:99px;padding:4px 14px;font-weight:600}
 .fchips button.on{background:var(--wine);border-color:var(--wine);color:#fff}
@@ -496,7 +497,8 @@ let cur=null;
 function openProd(id,mode,ei){
  const p=prod(id);if(!p)return;const old=ei!=null?(mode==='cli'?cart:T.items)[ei]:null;
  const dv=mode==='pdv'&&T.tipo==='Para viagem';
- cur={p,mode,ei,loja:old?(old.loja??old.qty):(dv?0:1),via:old?(old.via||0):(dv?1:0),ad:addsOf(p.cat).map(x=>old?old.adds.filter(a=>a===x[0]).length:0),rm:new Set(old?.sem||[]),ch:old?.ch||''};
+ const pv=mode==='pdv'&&!old;
+ cur={p,mode,ei,loja:old?(old.loja??old.qty):(pv||dv?0:1),via:old?(old.via||0):(pv?0:dv?1:0),ad:addsOf(p.cat).map(x=>old?old.adds.filter(a=>a===x[0]).length:0),rm:new Set(old?.sem||[]),ch:old?.ch||''};
  const ad=addsOf(p.cat),ing=(p.ingr||'').split(',').map(s=>s.trim().replace(/^./,c=>c.toUpperCase())).filter(Boolean);
  $('#mProd').innerHTML=`<div class="top"><h2>${esc(p.nome)}</h2>${X}</div>
   ${mode==='cli'?`<div class="mpic">${picOf(p)}</div>`:''}
@@ -505,7 +507,7 @@ function openProd(id,mode,ei){
   ${ing.length?`<div class="blk"><h3>Quer tirar algum ingrediente? <small>toque para tirar</small></h3><div class="rm">${ing.map(i=>`<button data-rm="${esc(i)}" class="${cur.rm.has(i)?'on':''}">${esc(i)}</button>`).join('')}</div></div>`:''}
   ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qty"><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button><b id="ac${i}">${cur.ad[i]}</b><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button></div></div>`).join('')}</div>`:''}
   <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="Ex.: bem passado, molho à parte">${esc(old?.obs||'')}</textarea></div>
-  <div class="blk"><h3>Quantidade <small>quantos para cada</small></h3>${[['loja','Comer na loja'],['via','Para viagem']].map(([k,l])=>`<div class="cons"><span>${l}</span><div class="qty"><button data-q="${k}" data-d="-1" aria-label="Menos">−</button><b id="mq-${k}"></b><button data-q="${k}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')}</div>
+  <div class="blk" id="mQty"><h3>Quantidade ${mode==='pdv'?'<small class="req">obrigatório</small>':'<small>quantos para cada</small>'}</h3>${mode==='pdv'?'<p style="margin:0 0 6px;color:var(--mut)">Quantos vão comer na loja e quantos vão levar?</p>':''}${[['loja','Comer na loja'],['via','Para viagem']].map(([k,l])=>`<div class="cons"><span>${l}</span><div class="qty"><button data-q="${k}" data-d="-1" aria-label="Menos">−</button><b id="mq-${k}"></b><button data-q="${k}" data-d="1" aria-label="Mais">+</button></div></div>`).join('')}</div>
   <div class="row">
   <button class="btn gold" id="mAdd" style="flex:1"><span>${old?'Salvar alterações':'Adicionar'}</span><span class="money" id="mTot"></span></button></div>
   ${old?'<button class="btn ghost" id="mDel" style="width:100%;margin-top:10px">Tirar este item do pedido</button>':''}`;
@@ -514,12 +516,13 @@ function openProd(id,mode,ei){
 const curUnit=()=>cur.p.preco+cur.ad.reduce((s,n,i)=>s+n*(addsOf(cur.p.cat)[i]?.[1]||0),0);
 const gAdds=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).map(([k,n])=>(n>1?n+'x ':'')+k).join(', ')};
 $('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const i=+b.dataset.ac;cur.ad[i]=Math.max(0,Math.min(20,cur.ad[i]+ +b.dataset.d));$('#ac'+i).textContent=cur.ad[i];updProd()});
-function updProd(){const n=cur.loja+cur.via;$('#mq-loja').textContent=cur.loja;$('#mq-via').textContent=cur.via;$('#mTot').textContent=R(curUnit()*n);$('#mAdd').disabled=!n}
+function updProd(){const n=cur.loja+cur.via;$('#mq-loja').textContent=cur.loja;$('#mq-via').textContent=cur.via;$('#mTot').textContent=n?R(curUnit()*n):'';$('#mAdd').classList.toggle('dim',!n)}
 $('#mProd').addEventListener('change',e=>{const t=e.target;if(t.name==='ch')cur.ch=t.value});
 $('#mProd').addEventListener('click',e=>{
  const q=e.target.closest('[data-q]');if(q){const k=q.dataset.q;cur[k]=Math.max(0,cur[k]+(+q.dataset.d));updProd()}
  const r=e.target.closest('[data-rm]');if(r){const v=r.dataset.rm;cur.rm.has(v)?cur.rm.delete(v):cur.rm.add(v);r.classList.toggle('on')}
  if(e.target.closest('#mAdd')){
+  if(!(cur.loja+cur.via)){toast('Escolha quantos vão comer na loja ou para viagem');$('#mQty').scrollIntoView({behavior:'smooth',block:'center'});return}
   if(cur.p.esc?.length&&!cur.ch){toast(cur.p.escT||'Escolha o queijo');$('#mProd .blk').scrollIntoView({behavior:'smooth'});return}
   const ad=addsOf(cur.p.cat);
   const it={pid:cur.p.id,nome:cur.p.nome,preco:curUnit(),qty:cur.loja+cur.via,loja:cur.loja,via:cur.via,ch:cur.ch,adds:cur.ad.flatMap((n,i)=>Array(n).fill(ad[i][0])),sem:[...cur.rm],obs:$('#obs').value.trim()};
