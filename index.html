@@ -534,6 +534,10 @@ let MOV=ls.get('mov',[]);       // entradas e ajustes de estoque
 let CX=ls.get('cx',null);       // caixa aberto
 let CXS=ls.get('cxs',[]);       // caixas fechados
 const cfg=Object.assign({paper:'48',copies:'1',prices:'1'},ls.get('cfg',{}));
+/* MARCO ZERO: início oficial do sistema (13/12/2026). Tudo antes disso foi teste e não conta em caixa, relatórios, delivery nem painel. */
+const ZERO=1797182313261;let ZFIX=0;
+if(ls.get('zeroV',0)!==ZERO){ORD=ORD.filter(o=>o.at>=ZERO);DIAS={};if(CX&&(CX.aberto||0)<ZERO)CX=null;CXS=CXS.filter(c=>(c.aberto||0)>=ZERO);
+ ls.set('ord',ORD);ls.set('dias',DIAS);ls.set('cx',CX);ls.set('cxs',CXS);ls.set('onlDone',[]);ls.set('lastOnl',null);ls.set('zeroV',ZERO);ZFIX=1}
 const sv={menu:()=>ls.set('menu2',D),est:()=>ls.set('est',EST),ord:()=>ls.set('ord',ORD),mov:()=>ls.set('mov',MOV),cx:()=>{ls.set('cx',CX);ls.set('cxs',CXS)}};
 if((D.v||1)<DEF.v){
  DEF.cats.forEach(c=>{if(!D.cats.find(x=>x.id===c.id))D.cats.push(clone(c))});
@@ -1061,7 +1065,7 @@ function collect(p,ref,dl){const g=range(p,ref),r=blank();r.bai={};
   ['pay','tipo','adds'].forEach(f=>Object.entries(d[f]).forEach(([x,v])=>r[f][x]=(r[f][x]||0)+v));
   Object.entries(d.prods).forEach(([x,v])=>{const y=r.prods[x]||(r.prods[x]=[0,0]);y[0]+=v[0];y[1]+=v[1]});
   if(p==='dia')Object.entries(d.s).forEach(([h,v])=>r.s[h]=(r.s[h]||0)+v);else{const k2=g.ix(at);r.s[k2]=(r.s[k2]||0)+d.t}});
- MOV.forEach(m=>{if(m.t==='in'&&m.at>=g.a&&m.at<g.b)r.compras+=m.v||0});
+ MOV.forEach(m=>{if(m.t==='in'&&m.at>=ZERO&&m.at>=g.a&&m.at<g.b)r.compras+=m.v||0});
  CXS.forEach(c=>{if(c.fechado>=g.a&&c.fechado<g.b)r.ret+=c.res.sang});
  return{r,g}}
 function archive(){const lim=Date.now()-120*864e5,old=ORD.filter(o=>o.at<lim);if(!old.length)return;
@@ -1094,7 +1098,7 @@ const DLC={};let rpTab=ls.get('rpTab','loja');
 async function dlFetch(a,b){const k=a+'_'+b,c=DLC[k];if(c&&(c.ok||Date.now()-c.t<60000)&&!(c.at&&Date.now()-c.t>60000&&b>Date.now()-864e5))return c.l;
  const ap=apps.loja;if(!CL.on||!ap)throw new Error('sem painel');
  const snap=await ap.F.getDocs(ap.F.query(ap.F.collection(ap.db,'online'),ap.F.where('at','>=',a),ap.F.where('at','<',b)));
- const l=[];snap.docs.forEach(d=>{const x=d.data();if(!x||x.st==='novo')return;
+ const l=[];snap.docs.forEach(d=>{const x=d.data();if(!x||x.st==='novo'||(+x.at||0)<ZERO)return;
   l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',
    items:(x.items||[]).map(i=>({nome:String(i.nome||'Item'),qty:+i.qty||1,preco:+i.preco||0,adds:Array.isArray(i.adds)?i.adds:[]}))})});
  DLC[k]={l,t:Date.now(),ok:b<Date.now()-864e5,at:1};return l}
@@ -1432,6 +1436,7 @@ function dayRes(k){const r=blank();r.func={};const a=dstart(k),b=range('dia',new
  ORD.forEach(o=>{if(dkey(o.at)!==k)return;if(o.cancel){r.canc++;return}addTo(r,o,new Date(o.at).getHours());const f=o.func||'Sem nome',x=r.func[f]||(r.func[f]={t:0,n:0});x.t+=o.total;x.n++});
  if(!r.n&&!r.canc&&DIAS[k])Object.assign(r,clean(DIAS[k]),{func:{}});
  MOV.forEach(m=>{if(m.t==='in'&&m.at>=a&&m.at<b)r.compras+=m.v||0});CXS.forEach(c=>{if(c.fechado>=a&&c.fechado<b)r.ret+=c.res.sang});return r}
+if(ZFIX)setTimeout(()=>{try{syncDay(dkey(Date.now()))}catch(e){}},6000);
 function syncDay(k){if(!CL.on)return;put('resumo',k+'_'+DEV,{...dayRes(k),dia:k,dev:DEV,loja:CL.nome,at:Date.now()})}
 let slT;function syncLoja(){if(!CL.on)return;clearTimeout(slT);slT=setTimeout(()=>put('lojas',DEV,{dev:DEV,nome:CL.nome,at:Date.now(),func:who(),funcs:FUNCS.map(f=>f.nome),
  cx:CX?{aberto:CX.aberto,op:CX.op||'',troco:CX.troco,vendas:cxRes(CX).total,n:cxRes(CX).n}:null,est:EST,pend:pend()}),1500)}
@@ -1580,7 +1585,7 @@ function onlStatus(){if(!CL.on||!ls.get('onl',false)&&!onlWas)return;onlWas=ls.g
 let onlWas=false;setInterval(()=>{if(ls.get('onl',false))onlStatus()},60000);
 const onlUnit=it=>{const p=prod(it.pid);if(!p)return Math.max(0,+it.preco||0);const ad=addsOf(p.cat);return p.preco+(it.adds||[]).reduce((s,a)=>s+((ad.find(x=>x[0]===a)||[0,0])[1]),0)};
 const ONLST={novo:'Novo',aceito:'Aceito',preparo:'Em preparo',saiu:'Saiu para entrega',recusado:'Recusado',cancelado:'Cancelado'};
-const onlPend=()=>{const d=ls.get('onlDone',[]);return Object.keys(ONLP).filter(id=>!d.includes(id)).sort((a,b)=>(ONLP[a].at||0)-(ONLP[b].at||0))};
+const onlPend=()=>{const d=ls.get('onlDone',[]);return Object.keys(ONLP).filter(id=>!d.includes(id)&&(ONLP[id].at||0)>=ZERO).sort((a,b)=>(ONLP[a].at||0)-(ONLP[b].at||0))};
 const onlAnd=()=>todayOrders().filter(o=>o.online&&!o.cancel&&(o.onlSt==='aceito'||o.onlSt==='preparo'));
 function onlSet(id,d){try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',id),{...d,dev:DEV,okAt:Date.now()}).catch(()=>{})}catch(e){}}
 let onlSeen=new Set(),onlRingAt=0,onlLastN=-1;
@@ -1723,7 +1728,8 @@ function pnLogin(){$('#pnLive').style.display='none';
  $('#pnGo').onclick=go;$('#pnP').onkeydown=e=>{if(e.key==='Enter')go()}}
 $('#pnOut').onclick=()=>ask('Sair do painel neste aparelho?','Sair',async()=>{pnStop();await apps.painel.F.signOut(apps.painel.auth)});
 function pnSub(){pnStop();const {F,db}=apps.painel,g=range(PN.p,PN.ref),k=dkey(g.a);PN.err='';
- const L=(q,key,f)=>PN.un.push(F.onSnapshot(q,s=>{PN[key]=s.docs.map(d=>d.data());f&&f();pnRender()},e=>{PN.err=e.code;pnRender()}));
+ const zt=x=>key=>key==='lojas'||((key==='cxs'||key==='cxa'?x.aberto:x.at)||0)>=ZERO&&(key!=='res'||(x.dia||'')>=dkey(ZERO));
+ const L=(q,key,f)=>PN.un.push(F.onSnapshot(q,s=>{PN[key]=s.docs.map(d=>d.data()).filter(x=>zt(x)(key));f&&f();pnRender()},e=>{PN.err=e.code;pnRender()}));
  PN.ped=[];PN.evs=[];PN.cxs=[];PN.res=[];PN.loaded=false;
  L(F.collection(db,'lojas'),'lojas');
  PN.un.push(F.onSnapshot(F.doc(db,'config','estq'),x=>{PN.esq=x.data()||null;pnRender()},()=>{PN.esq=null}));
