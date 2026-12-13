@@ -1568,6 +1568,16 @@ $('#paPg').addEventListener('click',e=>{const po=e.target.closest('[data-pop]');
  const b=e.target.closest('[data-pau]');if(!b)return;const p=prod(b.dataset.pau);if(!p)return;p.ativo=!p.ativo;sv.menu();
  ev('cardapio',`${p.ativo?'Voltou a vender':'Pausou'} ${p.nome}`);toast(p.ativo?p.nome+' voltou para o cardápio':p.nome+' pausado');renderPau()});
 function onlList(){if(isDel()&&$('#lockScr').hidden)return renderDel();$('#mA').dataset.onl='1';$('#mA').innerHTML=`<div class="top"><h2>🛵 Pedidos do site</h2>${X}</div>`+onlBody();if(!$('#ovA').classList.contains('on'))open('ovA')}
+// pedidos do site separados por dia (hoje, ontem ou outra data)
+let DLH='';
+function dlHist(){const hoje=dkey(Date.now()),ont=dkey(Date.now()-864e5),k=DLH||hoje,[y,m,d]=k.split('-');
+ const nome=k===hoje?'hoje':k===ont?'ontem':`${d}/${m}/${y}`;
+ const os=ORD.filter(o=>o.online&&dkey(o.at)===k).sort((a,b)=>b.at-a.at),ok=os.filter(o=>!o.cancel&&o.onlSt!=='cancelado');
+ return`<h3 style="margin:24px 0 6px">📅 Pedidos do site por dia</h3>
+ <div class="fchips" style="align-items:center"><button data-dh="${hoje}" class="${k===hoje?'on':''}">Hoje</button><button data-dh="${ont}" class="${k===ont?'on':''}">Ontem</button>
+ <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700">Outro dia: <input type="date" id="dlDia" value="${k}" max="${hoje}" style="min-height:44px;width:auto"></label></div>
+ <div class="box" style="margin-top:8px"><p style="margin:0 0 6px;color:var(--mut)">${os.length?`<b>${ok.length} pedido${ok.length===1?'':'s'}</b> ${nome} · total <b>${R(ok.reduce((t,o)=>t+(+o.total||0),0))}</b>${os.length>ok.length?` · ${os.length-ok.length} cancelado${os.length-ok.length>1?'s':''}`:''}`:`Nenhum pedido do site ${nome}.`}</p>
+ ${os.map(o=>{const c=o.cancel||o.onlSt==='cancelado';return`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:50px;align-items:center;${c?'opacity:.55':''}"><span>${hm(o.at)} · #${pad(o.n)} · <u>${esc(o.cli||'')}</u> · ${esc(o.bairro||'')}<br><small style="color:var(--mut)">${c?'<b class="down">CANCELADO</b>':esc(ONLST[o.onlSt]||'')} · ${esc(o.pag||'')}</small></span><span class="money">${R(o.total)}</span></div>`}).join('')}</div>`}
 function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false);wakeOn();
  if(!CL.on){g.innerHTML='<div class="box" style="max-width:640px;margin:20px auto;text-align:center"><h2>Aparelho sem painel</h2><p>Para receber os pedidos do site, este aparelho precisa estar ligado ao painel. Peça para o gerente conectar em <b>Configurar → Aparelho</b>.</p></div>';return}
  if(!on){g.innerHTML=`<div class="box" style="max-width:640px;margin:20px auto;text-align:center;padding:28px 16px"><div style="font-size:48px">🛵</div><h2 style="margin:6px 0">Receber os pedidos do site neste aparelho?</h2>
@@ -1576,7 +1586,7 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
  const ab=ls.get('dlAb',true);
  g.innerHTML=`<div style="max-width:780px;margin:0 auto">${delMode()?`<div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;${ab?'':'border-color:var(--bad)'}"><i class="dot ${ab?'ok':''}" style="width:14px;height:14px"></i><b style="font-size:18px;flex:1">${ab?'Aberto para pedidos':'Fechado para pedidos'}</b>
    <button class="btn ${ab?'ghost':'gold'}" id="dlAb" style="flex:none;min-height:50px">${ab?'Fechar para pedidos':'Abrir para pedidos'}</button></div>`:CX?'':'<div class="closed" style="margin-bottom:12px"><span>Caixa fechado: os clientes veem a loja <b>fechada</b>. Abra o caixa para receber pedidos.</span><button id="dlCx">Abrir caixa</button></div>'}
-  <h2 style="margin:4px 0 0">🛵 Pedidos do site</h2>${onlBody()}
+  <h2 style="margin:4px 0 0">🛵 Pedidos do site</h2>${onlBody()}${dlHist()}
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`}
 // detalhes do pedido do site: endereço, mapinha, telefone (também depois que saiu para entrega)
 function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.tel||'').replace(/\D/g,'');
@@ -1608,7 +1618,9 @@ const onlClick=async e=>{
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}): ${ONLST[o.onlSt]}`);toast(`#${pad(o.n)}: ${ONLST[o.onlSt]}`);onlProc();onlList()}
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso')}catch(err){toast('Falha ao imprimir')}}};
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
+$('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;renderDel()}});
 $('#dlPg').addEventListener('click',e=>{
+ {const dh=e.target.closest('[data-dh]');if(dh){DLH=dh.dataset.dh;return renderDel()}}
  if(e.target.id==='dlAb'){const ab=!ls.get('dlAb',true);ls.set('dlAb',ab);onlStatus();ev('online',ab?'Abriu para pedidos do site':'Fechou para pedidos do site');toast(ab?'Aberto: os clientes já podem pedir':'Fechado: os clientes veem a loja fechada');return renderDel()}
  if(e.target.id==='dlSair')return gerente('Tirar do modo delivery',()=>{ls.set('modo','');ls.set('onl',false);onlStop();onlStatus();ev('online',`Aparelho “${CL.nome}” saiu do modo delivery`);toast('Aparelho voltou ao normal');tabsUI();renderDel()});
  if(e.target.id==='dlOn')return gerente('Receber pedidos do site neste aparelho',()=>{ls.set('modo','delivery');ls.set('dlAb',true);ls.set('onl',true);onlWas=true;onlStart();pushCfg();onlStatus();ev('online',`Pedidos do site ligados no aparelho “${CL.nome}”`);toast('Pronto: este aparelho agora é do delivery');tabsUI();renderDel()});
