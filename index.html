@@ -106,6 +106,9 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt span{flex:1}
 .tmr{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
 .tmr.sm{margin:0}.tmr.sm .ring{width:76px;height:76px}.tmr.sm .tl{display:none}
+.rtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px;padding:5px;background:var(--line);border-radius:16px}
+.rtabs button{min-height:54px;border:0;border-radius:12px;background:transparent;font:inherit;font-weight:800;font-size:16px;color:var(--mut);line-height:1.15;padding:4px 8px;cursor:pointer}
+.rtabs button.on{background:var(--card);color:var(--wine);box-shadow:0 2px 6px rgba(0,0,0,.12)}
 .dbar{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:6px;margin:8px 0 4px}
 .dbar button,.dbar label{position:relative;display:flex;align-items:center;justify-content:center;min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);font:inherit;font-weight:800;font-size:15px;color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;padding:0 6px}
 .dbar .on{background:var(--wine);border-color:var(--wine);color:#fff}
@@ -1051,8 +1054,9 @@ function shift(p,ref,k){if(p==='per'){const n=Math.round((dstart(ref.b)-dstart(r
 function addTo(r,o,k){r.t+=o.total;r.n++;r.taxa+=o.taxa||0;r.pay[o.pag]=(r.pay[o.pag]||0)+o.total;r.tipo[o.tipo]=(r.tipo[o.tipo]||0)+o.total;r.s[k]=(r.s[k]||0)+o.total;
  o.items.forEach(i=>{const x=r.prods[i.nome]||(r.prods[i.nome]=[0,0]);x[0]+=i.qty;x[1]+=i.preco*i.qty;i.adds.forEach(a=>r.adds[a]=(r.adds[a]||0)+i.qty)})}
 const blank=()=>({t:0,n:0,taxa:0,canc:0,pay:{},tipo:{},prods:{},adds:{},s:{},compras:0,ret:0});
-function collect(p,ref){const g=range(p,ref),r=blank();
- ORD.forEach(o=>{if(o.at<g.a||o.at>=g.b)return;if(o.cancel){r.canc++;return}addTo(r,o,g.ix(o.at))});
+function collect(p,ref,dl){const g=range(p,ref),r=blank();r.bai={};
+ if(dl){dl.forEach(o=>{if(o.at<g.a||o.at>=g.b)return;if(o.cancel){r.canc++;return}addTo(r,o,g.ix(o.at));r.bai[o.bairro||'?']=(r.bai[o.bairro||'?']||0)+o.total});return{r,g}}
+ ORD.forEach(o=>{if(o.online||o.at<g.a||o.at>=g.b)return;if(o.cancel){r.canc++;return}addTo(r,o,g.ix(o.at))});
  Object.entries(DIAS).forEach(([k,d])=>{const at=dstart(k);if(at<g.a||at>=g.b)return;r.t+=d.t;r.n+=d.n;r.taxa+=d.taxa;r.canc+=d.canc||0;
   ['pay','tipo','adds'].forEach(f=>Object.entries(d[f]).forEach(([x,v])=>r[f][x]=(r[f][x]||0)+v));
   Object.entries(d.prods).forEach(([x,v])=>{const y=r.prods[x]||(r.prods[x]=[0,0]);y[0]+=v[0];y[1]+=v[1]});
@@ -1085,9 +1089,24 @@ function relMine(){const me=FN.nome,os=todayOrders().filter(o=>o.func===me),ok=o
   return mv.length?`<h2>Suas retiradas e reforços</h2><div class="box">${mv.map(m=>`<div class="tot"><span>${hm(m.at)} · ${esc(m.d||'')}</span><span class="money ${m.t==='ret'?'down':'up'}">${m.t==='ret'?'−':'+'} ${R(m.v)}</span></div>`).join('')}</div>`:''})()}
  <div class="row" style="margin-top:22px"><button class="btn ghost" id="rpFull">Relatório completo (senha do gerente)</button></div>`;
  $('#rpFull').onclick=()=>gerente('Ver o relatório completo',()=>{relFull=true;ev('relatorio','Abriu o relatório completo com a senha do gerente');renderRel()})}
+/* relatório do delivery: lido dos pedidos do site (coleção online), que todo aparelho da loja pode ler */
+const DLC={};let rpTab=ls.get('rpTab','loja');
+async function dlFetch(a,b){const k=a+'_'+b,c=DLC[k];if(c&&(c.ok||Date.now()-c.t<60000)&&!(c.at&&Date.now()-c.t>60000&&b>Date.now()-864e5))return c.l;
+ const ap=apps.loja;if(!CL.on||!ap)throw new Error('sem painel');
+ const snap=await ap.F.getDocs(ap.F.query(ap.F.collection(ap.db,'online'),ap.F.where('at','>=',a),ap.F.where('at','<',b)));
+ const l=[];snap.docs.forEach(d=>{const x=d.data();if(!x||x.st==='novo')return;
+  l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',
+   items:(x.items||[]).map(i=>({nome:String(i.nome||'Item'),qty:+i.qty||1,preco:+i.preco||0,adds:Array.isArray(i.adds)?i.adds:[]}))})});
+ DLC[k]={l,t:Date.now(),ok:b<Date.now()-864e5,at:1};return l}
 function renderRel(){
  if(FUNCS.length&&FN&&FN.id!=='gerente'&&!relFull)return relMine();
- const {r,g}=collect(rp.p,rp.ref),{r:pr}=collect(rp.p,shift(rp.p,rp.ref,-1));
+ const DL=rpTab==='del';let dA=null,dB=null;
+ if(DL){const g1=range(rp.p,rp.ref),g0=range(rp.p,shift(rp.p,rp.ref,-1)),c1=DLC[g1.a+'_'+g1.b],c0=DLC[g0.a+'_'+g0.b],fresh=c=>c&&(c.ok||Date.now()-c.t<60000);
+  if(!fresh(c1)||!fresh(c0)){const tk=rp.p+JSON.stringify(rp.ref);$('#rpPg').innerHTML=relTabs()+'<p class="empty">Carregando os pedidos do delivery…</p>';
+   Promise.all([dlFetch(g1.a,g1.b),dlFetch(g0.a,g0.b)]).then(()=>{if(location.hash==='#relatorios'&&rpTab==='del'&&tk===rp.p+JSON.stringify(rp.ref))renderRel()})
+    .catch(()=>{if(rpTab==='del')$('#rpPg').innerHTML=relTabs()+'<div class="box" style="margin-top:12px"><p style="margin:0">Não deu para carregar o relatório do delivery. Este aparelho precisa de <b>internet</b> e estar <b>ligado ao painel</b> (Configurar → Aparelho).</p></div>'});return}
+  dA=c1.l;dB=c0.l}
+ const {r,g}=collect(rp.p,rp.ref,dA),{r:pr}=collect(rp.p,shift(rp.p,rp.ref,-1),dB);
  const tk=r.n?r.t/r.n:0,ch=pct(r.t,pr.t),nm={dia:'dia anterior',semana:'semana anterior',mes:'mês anterior',ano:'ano anterior',per:'período anterior do mesmo tamanho'}[rp.p];
  let vals=g.cols.map((_,i)=>r.s[i]||0),labs=g.cols.slice();
  if(rp.p==='dia'){const nz=vals.map((v,i)=>v?i:-1).filter(i=>i>=0);const a=nz.length?Math.min(...nz,17):17,b=nz.length?Math.max(...nz,23):23;vals=vals.slice(a,b+1);labs=labs.slice(a,b+1)}
@@ -1095,23 +1114,25 @@ function renderRel(){
  const prods=Object.entries(r.prods).sort((a,b)=>b[1][0]-a[1][0]),adds=Object.entries(r.adds).sort((a,b)=>b[1]-a[1]);
  const bars=(o)=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),m=Math.max(...e.map(x=>x[1]),1);return e.length?e.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><div class="tr"><i style="width:${v/m*100}%"></i></div><span class="money">${R(v)}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">Sem vendas.</p>'};
  const bestTxt=r.t&&rp.p!=='dia'?`Melhor ${rp.p==='ano'?'mês':'dia'}: <b>${esc(labs[bi])}</b>, ${R(vals[bi])}`:r.t?`Horário mais forte: <b>${esc(labs[bi])}</b>, ${R(vals[bi])}`:'';
- $('#rpPg').innerHTML=`<div class="per"><div class="seg">${PERS.map(([k,l])=>`<button data-pp="${k}" class="${rp.p===k?'on':''}">${l}</button>`).join('')}</div>
+ $('#rpPg').innerHTML=relTabs()+`<div class="per"><div class="seg">${PERS.map(([k,l])=>`<button data-pp="${k}" class="${rp.p===k?'on':''}">${l}</button>`).join('')}</div>
  ${perNav(rp.p,rp.ref,g.lab,'rp')}</div>${rp.p==='per'?`<p style="margin:-4px 0 12px;font-weight:700">${esc(g.lab)}</p>`:''}
  <div class="kpis"><div class="kpi main"><span>Faturamento</span><b class="money">${R(r.t)}</b><small>${ch==null?'':`${ch>=0?'▲':'▼'} ${Math.abs(ch)}% vs ${nm}`}</small></div>
  <div class="kpi"><span>Pedidos</span><b>${r.n}</b><small style="color:var(--mut)">${r.canc?r.canc+' cancelado'+(r.canc>1?'s':''):'nenhum cancelado'}</small></div>
  <div class="kpi"><span>Ticket médio</span><b class="money">${R(tk)}</b><small style="color:var(--mut)">por pedido</small></div>
- <div class="kpi"><span>Compras de estoque</span><b class="money">${R(r.compras)}</b><small style="color:var(--mut)">${r.ret?'retiradas do caixa '+R(r.ret):'lançadas nas entradas'}</small></div></div>
+ ${DL?`<div class="kpi"><span>Taxas de entrega</span><b class="money">${R(r.taxa)}</b><small style="color:var(--mut)">já dentro do faturamento</small></div>`:`<div class="kpi"><span>Compras de estoque</span><b class="money">${R(r.compras)}</b><small style="color:var(--mut)">${r.ret?'retiradas do caixa '+R(r.ret):'lançadas nas entradas'}</small></div>`}</div>
  <h2>Vendas por ${g.u}</h2>
  <div class="box">${r.t?`<p style="margin:0 0 4px">${bestTxt}</p><div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>
- <div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${bars(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">Tipo de pedido</h3>${bars(r.tipo)}</div></div>
+ <div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${bars(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">${DL?'Por bairro':'Tipo de pedido'}</h3>${bars(DL?r.bai:r.tipo)}</div></div>
  <h2>Produtos mais vendidos</h2>
  <div class="box">${prods.length?`<table><thead><tr><th>#</th><th>Produto</th><th class="n">Qtd</th><th class="n">Valor</th></tr></thead><tbody>${prods.map(([k,v],i)=>`<tr><td>${i+1}</td><td>${esc(k)}</td><td class="n">${v[0]}</td><td class="n">${R(v[1])}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut);margin:0">Sem vendas.</p>'}
  ${adds.length?`<h3 style="margin:16px 0 4px;font-size:17px">Adicionais mais pedidos</h3><p style="margin:0;color:var(--mut)">${adds.map(([k,v])=>`${esc(k)} (${v})`).join(' · ')}</p>`:''}</div>
  <div class="row"><button class="btn alt" id="rpCopy">Copiar resumo para o WhatsApp</button><button class="btn alt" id="rpPrint">Imprimir resumo</button></div>`;
- rp.txt=[`*Dog Real · Relatório ${rp.p==='per'?'do período':rp.p==='mes'?'mensal':rp.p==='ano'?'anual':rp.p==='semana'?'semanal':'do dia'}*`,g.lab,'',`Faturamento: ${R(r.t)}${ch==null?'':` (${ch>=0?'+':''}${ch}% vs ${nm})`}`,`Pedidos: ${r.n}`,`Ticket médio: ${R(tk)}`,`Compras de estoque: ${R(r.compras)}`,'','Pagamentos:',...Object.entries(r.pay).map(([k,v])=>`  ${k}: ${R(v)}`),'','Mais vendidos:',...prods.slice(0,10).map(([k,v],i)=>`  ${i+1}. ${k} — ${v[0]} un`)].join('\n').replace(/ /g,' ');
+ rp.txt=[`*Dog Real · ${DL?'Delivery':'Loja'} · Relatório ${rp.p==='per'?'do período':rp.p==='mes'?'mensal':rp.p==='ano'?'anual':rp.p==='semana'?'semanal':'do dia'}*`,g.lab,'',`Faturamento: ${R(r.t)}${ch==null?'':` (${ch>=0?'+':''}${ch}% vs ${nm})`}`,`Pedidos: ${r.n}`,`Ticket médio: ${R(tk)}`,`Compras de estoque: ${R(r.compras)}`,'','Pagamentos:',...Object.entries(r.pay).map(([k,v])=>`  ${k}: ${R(v)}`),'','Mais vendidos:',...prods.slice(0,10).map(([k,v],i)=>`  ${i+1}. ${k} — ${v[0]} un`)].join('\n').replace(/ /g,' ');
 }
 $('#rpPg').addEventListener('change',e=>{if(/^rp[AB]$/.test(e.target.id)){const r=perRead('rp');if(r){rp.ref=r;renderRel()}}});
+const relTabs=()=>`<div class="rtabs"><button data-rt="loja" class="${rpTab!=='del'?'on':''}">🏪 Relatório da loja</button><button data-rt="del" class="${rpTab==='del'?'on':''}">🛵 Relatório delivery</button></div>`;
 $('#rpPg').addEventListener('click',async e=>{
+ const rt=e.target.closest('[data-rt]');if(rt){rpTab=rt.dataset.rt;ls.set('rpTab',rpTab);return renderRel()}
  const pp=e.target.closest('[data-pp]');if(pp){rp.p=pp.dataset.pp;rp.ref=rp.p==='per'?perDef():new Date();renderRel()}
  const sh=e.target.closest('[data-sh]');if(sh){rp.ref=shift(rp.p,rp.ref,+sh.dataset.sh);renderRel()}
  if(e.target.id==='rpCopy')copyText(rp.txt,'Resumo copiado: cole no WhatsApp');
