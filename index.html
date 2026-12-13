@@ -223,6 +223,12 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pntab button{font-weight:700;background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .pntab button.on{background:var(--wine);border-color:var(--wine);color:#fff}
 .btn.dim{opacity:.55}
+.qbig{display:flex;align-items:center;gap:6px;flex:none;margin:5px 0}
+.qbig button{width:54px;height:54px;border:2px solid var(--line);border-radius:12px;background:var(--card);font:700 28px Rubik,system-ui,sans-serif;color:var(--wine);cursor:pointer}
+.qbig button:first-child{background:var(--wine);border-color:var(--wine);color:#fff}
+.qbig button:active{transform:scale(.95)}
+.qbig b{min-width:36px;text-align:center;font-size:22px}
+.qbig b.z{color:var(--mut)}
 .cons2{display:flex;gap:8px;align-items:stretch;margin-top:8px}
 .tapq{flex:1;display:flex;justify-content:space-between;align-items:center;min-height:60px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:700 18px Rubik,system-ui,sans-serif;padding:0 10px 0 16px;cursor:pointer}
 .tapq:active{transform:scale(.98);border-color:var(--wine)}
@@ -511,7 +517,7 @@ function openProd(id,mode,ei){
   <p style="color:var(--mut);margin:6px 0 4px">${esc(p.desc)}</p><b class="money" style="color:var(--wine2);font-size:19px">${R(p.preco)}</b>
   ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${p.esc.map((c,i)=>`<label class="opt"><input type="radio" name="ch" value="${esc(c)}" ${c===cur.ch?'checked':''}><span>${esc(c)}</span></label>`).join('')}</div>`:''}
   ${ing.length?`<div class="blk"><h3>Quer tirar algum ingrediente? <small>toque para tirar</small></h3><div class="rm">${ing.map(i=>`<button data-rm="${esc(i)}" class="${cur.rm.has(i)?'on':''}">${esc(i)}</button>`).join('')}</div></div>`:''}
-  ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qty"><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button><b id="ac${i}">${cur.ad[i]}</b><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button></div></div>`).join('')}</div>`:''}
+  ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qbig"><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button><b id="ac${i}" class="${cur.ad[i]?'':'z'}">${cur.ad[i]}</b><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button></div></div>`).join('')}</div>`:''}
   <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="Ex.: bem passado, molho à parte">${esc(old?.obs||'')}</textarea></div>
   <div class="blk" id="mQty"><h3>Quantidade ${mode==='pdv'?'<small class="req">obrigatório</small>':'<small>quantos para cada</small>'}</h3>${mode==='pdv'?'<p style="margin:0 0 6px;color:var(--mut)">Quantos vão comer na loja e quantos vão levar?</p>':''}${[['loja','Comer na loja'],['via','Para viagem']].map(([k,l])=>`<div class="cons2"><button class="tapq" data-q="${k}" data-d="1"><span>${l}</span><b id="mq-${k}"></b></button><button class="zq" data-q="${k}" data-d="-1" aria-label="Menos ${l}">−</button></div>`).join('')}<p style="margin:8px 0 0;color:var(--mut);font-size:14px">Toque uma vez para cada lanche. Errou? Toque no <b>−</b> para tirar um.</p></div>
   <div class="row">
@@ -521,7 +527,7 @@ function openProd(id,mode,ei){
 }
 const curUnit=()=>cur.p.preco+cur.ad.reduce((s,n,i)=>s+n*(addsOf(cur.p.cat)[i]?.[1]||0),0);
 const gAdds=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).map(([k,n])=>(n>1?n+'x ':'')+k).join(', ')};
-$('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const i=+b.dataset.ac;cur.ad[i]=Math.max(0,Math.min(20,cur.ad[i]+ +b.dataset.d));$('#ac'+i).textContent=cur.ad[i];updProd()});
+$('#mProd').addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(!b)return;const i=+b.dataset.ac;cur.ad[i]=Math.max(0,Math.min(20,cur.ad[i]+ +b.dataset.d));$('#ac'+i).textContent=cur.ad[i];$('#ac'+i).classList.toggle('z',!cur.ad[i]);updProd()});
 function updProd(){const n=cur.loja+cur.via;['loja','via'].forEach(k=>{const b=$('#mq-'+k);b.textContent=cur[k];b.classList.toggle('z',!cur[k])});$('#mTot').textContent=n?R(curUnit()*n):'';$('#mAdd').classList.toggle('dim',!n)}
 $('#mProd').addEventListener('change',e=>{const t=e.target;if(t.name==='ch')cur.ch=t.value});
 $('#mProd').addEventListener('click',e=>{
