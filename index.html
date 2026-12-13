@@ -106,8 +106,12 @@ label.f{display:block;font-size:15px;font-weight:600;margin:14px 0 5px}
 .opt span{flex:1}
 .tmr{display:flex;align-items:center;gap:14px;margin:8px 0 6px}
 .tmr.sm{margin:0}.tmr.sm .ring{width:76px;height:76px}.tmr.sm .tl{display:none}
+.dbar{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:6px;margin:8px 0 4px}
+.dbar button,.dbar label{position:relative;display:flex;align-items:center;justify-content:center;min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);font:inherit;font-weight:800;font-size:15px;color:var(--ink);cursor:pointer;overflow:hidden;white-space:nowrap;padding:0 6px}
+.dbar .on{background:var(--wine);border-color:var(--wine);color:#fff}
+.dbar input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0;border:0;padding:0}
 .dtabs{display:flex;gap:6px;margin:16px 0 4px;padding:5px;background:var(--line);border-radius:16px;overflow-x:auto}
-.dtabs button{flex:1;min-height:52px;border:0;border-radius:12px;background:transparent;font:inherit;font-weight:800;font-size:16px;color:var(--mut);white-space:nowrap;padding:0 12px;cursor:pointer}
+.dtabs button{flex:1;min-height:52px;border:0;border-radius:12px;background:transparent;font:inherit;font-weight:800;font-size:16px;color:var(--mut);white-space:normal;line-height:1.15;padding:4px 8px;cursor:pointer}
 .dtabs button.on{background:var(--card);color:var(--wine);box-shadow:0 2px 6px rgba(0,0,0,.12)}
 .dtabs b{display:inline-block;min-width:24px;padding:1px 7px;margin-left:4px;border-radius:99px;background:var(--wine);color:#fff;font-size:14px}
 .notas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:10px}
@@ -1573,17 +1577,17 @@ function onlProc(){if(!ls.get('onl',false))return;const pend=onlPend(),pill=$('#
 setInterval(onlProc,5000);
 function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}</div>`}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
-function onlBody(dia){const pend=onlPend(),and=onlAnd(),sai=todayOrders().filter(o=>o.online&&o.onlSt==='saiu').reverse();let t=ls.get('dlTab','and');if(t==='dia'&&!dia)t='and';
+function onlBody(){const pend=onlPend(),and=onlAnd(),k=dlK(),hj=k===dkey(Date.now()),dia=ORD.filter(o=>o.online&&dkey(o.at)===k).sort((a,b)=>b.at-a.at),sai=dia.filter(o=>o.onlSt==='saiu');let t=ls.get('dlTab','and');if(t!=='sai')t='and';
  return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
   <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${endHtml(d.end)}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
- <div class="dtabs"><button data-dt="and" class="${t==='and'?'on':''}">🔥 Pedidos <b>${and.length}</b></button><button data-dt="sai" class="${t==='sai'?'on':''}">🛵 Saíram p/ entrega <b>${sai.length}</b></button>${dia?`<button data-dt="dia" class="${t==='dia'?'on':''}">📅 Por dia</button>`:''}</div>
- ${t!=='and'?'':and.length?`<div class="notas">${and.map(o=>{const n=(o.items||[]).reduce((t,i)=>t+(+i.qty||0),0);return`<div class="nota" data-od="${esc(o.id)}" role="button" tabindex="0">
+ <div class="dtabs"><button data-dt="and" class="${t==='and'?'on':''}">🔥 Pedidos <b>${hj?and.length:dia.length}</b></button><button data-dt="sai" class="${t==='sai'?'on':''}">🛵 Saíram p/ entrega <b>${sai.length}</b></button></div>${dlBar()}
+ ${t!=='and'?'':!hj?dlList(dia,'Nenhum pedido do site'):and.length?`<div class="notas">${and.map(o=>{const n=(o.items||[]).reduce((t,i)=>t+(+i.qty||0),0);return`<div class="nota" data-od="${esc(o.id)}" role="button" tabindex="0">
   <div class="nh"><b>#${pad(o.n)}</b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
   <div class="nb">${tmrHTML(o,1)}<div class="ni"><b>${esc(o.cli||'')}</b><small>${esc(o.bairro||'')}</small><small>${n} ite${n===1?'m':'ns'} · ${R(o.total)}</small><small>${esc(o.pag||'')}</small></div></div>
-  <button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="width:100%;min-height:50px;font-size:16px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`}).join('')}</div><p class="hint" style="margin:6px 0 0">Toque na nota para ver tudo: endereço, mapa, itens e telefone.</p>`:'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}
- ${t!=='sai'?'':sai.length?`<div style="margin-top:6px"></div>`+sai.map(o=>`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:48px;align-items:center"><span>#${pad(o.n)} · <u>${esc(o.cli)}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small>${o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`).join(''):'<p style="color:var(--mut);margin:10px 0 0">Nenhum pedido saiu para entrega hoje.</p>'}`;}
+  <button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="width:100%;min-height:50px;font-size:16px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`}).join('')}</div><p class="hint" style="margin:6px 0 0">Toque na nota para ver tudo: endereço, mapa, itens e telefone.</p>`:'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}${t==='and'&&hj&&dia.length?`<h3 style="margin:18px 0 0">Todos os pedidos de hoje</h3>`+dlList(dia,''):''}
+ ${t==='sai'?dlList(sai,'Nenhum pedido saiu para entrega',1):''}`;}
 const isDel=()=>location.hash==='#delivery';
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
 const delMode=()=>ls.get('modo','')==='delivery';
@@ -1601,14 +1605,14 @@ $('#paPg').addEventListener('click',e=>{const po=e.target.closest('[data-pop]');
 function onlList(){if(isDel()&&$('#lockScr').hidden)return renderDel();$('#mA').dataset.onl='1';$('#mA').innerHTML=`<div class="top"><h2>🛵 Pedidos do site</h2>${X}</div>`+onlBody();tmrTick();if(!$('#ovA').classList.contains('on'))open('ovA')}
 // pedidos do site separados por dia (hoje, ontem ou outra data)
 let DLH='';
-function dlHist(){const hoje=dkey(Date.now()),ont=dkey(Date.now()-864e5),k=DLH||hoje,[y,m,d]=k.split('-');
- const nome=k===hoje?'hoje':k===ont?'ontem':`${d}/${m}/${y}`;
- const os=ORD.filter(o=>o.online&&dkey(o.at)===k).sort((a,b)=>b.at-a.at),ok=os.filter(o=>!o.cancel&&o.onlSt!=='cancelado');
- return`<h3 style="margin:12px 0 6px">📅 Pedidos do site por dia</h3>
- <div class="fchips" style="align-items:center"><button data-dh="${hoje}" class="${k===hoje?'on':''}">Hoje</button><button data-dh="${ont}" class="${k===ont?'on':''}">Ontem</button>
- <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700">Outro dia: <input type="date" id="dlDia" value="${k}" max="${hoje}" style="min-height:44px;width:auto"></label></div>
- <div class="box" style="margin-top:8px"><p style="margin:0 0 6px;color:var(--mut)">${os.length?`<b>${ok.length} pedido${ok.length===1?'':'s'}</b> ${nome} · total <b>${R(ok.reduce((t,o)=>t+(+o.total||0),0))}</b>${os.length>ok.length?` · ${os.length-ok.length} cancelado${os.length-ok.length>1?'s':''}`:''}`:`Nenhum pedido do site ${nome}.`}</p>
- ${os.map(o=>{const c=o.cancel||o.onlSt==='cancelado';return`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:50px;align-items:center;${c?'opacity:.55':''}"><span>${hm(o.at)} · #${pad(o.n)} · <u>${esc(o.cli||'')}</u> · ${esc(o.bairro||'')}<br><small style="color:var(--mut)">${c?'<b class="down">CANCELADO</b>':esc(ONLST[o.onlSt]||'')} · ${esc(o.pag||'')}</small></span><span class="money">${R(o.total)}</span></div>`}).join('')}</div>`}
+const dlK=()=>DLH||dkey(Date.now());
+function dlBar(){const hoje=dkey(Date.now()),ont=dkey(Date.now()-864e5),k=dlK(),[y,m,d]=k.split('-'),out=k!==hoje&&k!==ont;
+ return`<div class="dbar"><button data-dh="${hoje}" class="${k===hoje?'on':''}">Hoje</button><button data-dh="${ont}" class="${k===ont?'on':''}">Ontem</button>
+ <label class="${out?'on':''}">📅 ${out?`${d}/${m}/${y}`:'Outra data'}<input type="date" id="dlDia" value="${k}" max="${hoje}" aria-label="Escolher outra data"></label></div>`}
+function dlNome(){const k=dlK(),[y,m,d]=k.split('-');return k===dkey(Date.now())?'hoje':k===dkey(Date.now()-864e5)?'ontem':`${d}/${m}/${y}`}
+function dlList(os,vazio,saiu){const ok=os.filter(o=>!o.cancel&&o.onlSt!=='cancelado'),nome=dlNome();
+ return`<div class="box" style="margin-top:8px"><p style="margin:0 0 6px;color:var(--mut)">${os.length?`<b>${ok.length} pedido${ok.length===1?'':'s'}</b> ${nome} · total <b>${R(ok.reduce((t,o)=>t+(+o.total||0),0))}</b>${os.length>ok.length?` · ${os.length-ok.length} cancelado${os.length-ok.length>1?'s':''}`:''}`:vazio+' '+nome+'.'}</p>
+ ${os.map(o=>{const c=o.cancel||o.onlSt==='cancelado';return`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:50px;align-items:center;${c?'opacity:.55':''}"><span>${hm(o.at)} · #${pad(o.n)} · <u>${esc(o.cli||'')}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small><br><small style="color:var(--mut)">${c?'<b class="down">CANCELADO</b>':esc(ONLST[o.onlSt]||'')} · ${esc(o.pag||'')}</small>${saiu&&o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`}).join('')}</div>`}
 function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false);wakeOn();
  if(!CL.on){g.innerHTML='<div class="box" style="max-width:640px;margin:20px auto;text-align:center"><h2>Aparelho sem painel</h2><p>Para receber os pedidos do site, este aparelho precisa estar ligado ao painel. Peça para o gerente conectar em <b>Configurar → Aparelho</b>.</p></div>';return}
  if(!on){g.innerHTML=`<div class="box" style="max-width:640px;margin:20px auto;text-align:center;padding:28px 16px"><div style="font-size:48px">🛵</div><h2 style="margin:6px 0">Receber os pedidos do site neste aparelho?</h2>
@@ -1621,7 +1625,7 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center"><b>⏱️ Contador:</b><small style="color:var(--mut)">🔒 mudar pede a senha do gerente</small>
    <label style="display:flex;align-items:center;gap:6px">prazo de <select id="dlPrazo" style="width:auto;min-height:44px">${[20,25,30,35,40,45,50,60,70,80,90].map(v=>`<option ${v===PRAZO()?'selected':''}>${v}</option>`).join('')}</select> min</label>
    <label style="display:flex;align-items:center;gap:6px">fica vermelho faltando <select id="dlAlerta" style="width:auto;min-height:44px">${[5,10,15,20,25,30].map(v=>`<option ${v===ALERTA()?'selected':''}>${v}</option>`).join('')}</select> min</label></div>
-  ${onlBody(1)}${ls.get('dlTab','and')==='dia'?dlHist():''}
+  ${onlBody()}
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`;tmrTick()}
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
 const PRAZO=()=>+ls.get('dlPrazo',40),ALERTA=()=>+ls.get('dlAlerta',20);
@@ -1647,6 +1651,7 @@ function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.te
  <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB');tmrTick()}
 const onlClick=async e=>{
  {const dt=e.target.closest('[data-dt]');if(dt){ls.set('dlTab',dt.dataset.dt);return onlList()}}
+ {const dh=e.target.closest('[data-dh]');if(dh){DLH=dh.dataset.dh;return onlList()}}
  {const od=e.target.closest('[data-od]');if(od&&!e.target.closest('button,a')){const o=ORD.find(x=>x.id===od.dataset.od);if(o)onlDet(o);return}}
  const a=e.target.closest('[data-oa]'),rj=e.target.closest('[data-or]'),nx=e.target.closest('[data-on]'),rp=e.target.closest('[data-orp]');
  if(a){const id=a.dataset.oa,d=ONLP[id];if(!d)return;if(!CX&&!delMode()){close('ovA');return openCaixa(true)}if(needFn())return;
@@ -1668,11 +1673,12 @@ const onlClick=async e=>{
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!PR('d').ch&&!(await connectPrinter('d')))return;try{await printLines(ticketLines(o),1,'d');toast('Reimpresso na impressora do delivery')}catch(err){toast('Falha ao imprimir')}}};
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
 $('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}});
-$('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;renderDel()}
+$('#mA').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}});
+$('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}
  if(e.target.id==='dlPrazo'||e.target.id==='dlAlerta'){const t=e.target,id=t.id,v=+t.value,old=id==='dlPrazo'?PRAZO():ALERTA();t.value=old;
   gerente(id==='dlPrazo'?`Mudar o prazo do contador para ${v} min`:`Mudar o aviso vermelho para ${v} min`,()=>{ls.set(id,v);const el=$('#'+id);if(el)el.value=v;tmrTick();ev('contador',`Contador: ${id==='dlPrazo'?'prazo':'aviso vermelho'} de ${old} para ${v} min`);toast('Contador ajustado')})}});
 $('#dlPg').addEventListener('click',e=>{
- {const dh=e.target.closest('[data-dh]');if(dh){DLH=dh.dataset.dh;return renderDel()}}
+
  if(e.target.id==='dlAb'){const ab=!ls.get('dlAb',true);ls.set('dlAb',ab);onlStatus();ev('online',ab?'Abriu para pedidos do site':'Fechou para pedidos do site');toast(ab?'Aberto: os clientes já podem pedir':'Fechado: os clientes veem a loja fechada');return renderDel()}
  if(e.target.id==='dlSair')return gerente('Tirar do modo delivery',()=>{ls.set('modo','');ls.set('onl',false);onlStop();onlStatus();ev('online',`Aparelho “${CL.nome}” saiu do modo delivery`);toast('Aparelho voltou ao normal');tabsUI();renderDel()});
  if(e.target.id==='dlOn')return gerente('Receber pedidos do site neste aparelho',()=>{ls.set('modo','delivery');ls.set('dlAb',true);ls.set('onl',true);onlWas=true;onlStart();pushCfg();onlStatus();ev('online',`Pedidos do site ligados no aparelho “${CL.nome}”`);toast('Pronto: este aparelho agora é do delivery');tabsUI();renderDel()});
