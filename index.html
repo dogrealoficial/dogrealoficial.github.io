@@ -443,8 +443,8 @@ const DEF={
   {id:'p3',cat:'dogs',nome:'Dog Calabresa',preco:20,desc:'Pão, calabresa ao molho, queijo, cenoura, ervilha, milho, banana, batata palha, ovo de codorna, ketchup e maionese. Com cheddar ou cream cheese.',ingr:'Calabresa, '+BASE.replace('molho, ',''),esc:QJ,usa:{e1:1,e4:.08,e7:1,e8:.03}},
   {id:'p4',cat:'dogs',nome:'Dogão Salsicha',preco:30,desc:'Pão, 2 salsichas, queijo, cenoura, ervilha, milho, banana, bacon, ovo de codorna, batata palha, ketchup e maionese. Com cheddar ou cream cheese.',ingr:'Salsicha, Bacon, '+BASE.replace('molho, ',''),esc:QJ,usa:{e1:1,e2:2,e5:.03,e7:1,e8:.04}},
   {id:'p5',cat:'dogs',nome:'Dogão Calabresa',preco:32,desc:'Pão, calabresa ao molho, queijo, cenoura, ervilha, milho, banana, bacon, ovo de codorna, batata palha, ketchup e maionese. Com cheddar ou cream cheese.',ingr:'Calabresa, Bacon, '+BASE.replace('molho, ',''),esc:QJ,usa:{e1:1,e4:.12,e5:.03,e7:1,e8:.04}},
-  {id:'p6',cat:'bebidas',nome:'Refrigerante lata',preco:6,desc:'350 ml',ingr:'',esc:[],usa:{e9:1}},
-  {id:'p7',cat:'bebidas',nome:'Suco',preco:7,desc:'',ingr:'',esc:[],usa:{e10:1}},
+  {id:'p6',cat:'bebidas',nome:'Refrigerante lata',preco:6,desc:'350 ml',ingr:'',esc:['Coca-Cola','Coca-Cola Zero','Guaraná','Guaraná Zero','Fanta Uva','Fanta Laranja'],escT:'Escolha o sabor',usa:{e9:1}},
+  {id:'p7',cat:'bebidas',nome:'Suco',preco:7,desc:'',ingr:'',esc:['Laranja','Goiaba','Morango'],escT:'Escolha o sabor',usa:{e10:1}},
   {id:'p13',cat:'combos',nome:'Combo Especial',preco:30,desc:'1 hot dog tradicional + 1 batata frita + 1 lata de refrigerante.',ingr:'Salsicha, '+BASE,esc:[],usa:{e1:1,e2:1,e7:1,e8:.03,e11:.2,e9:1}},
   {id:'p8',cat:'porcoes',nome:'Batata frita com cheddar e bacon',preco:32,desc:'Batata frita coberta com cheddar cremoso e bacon.',ingr:'Cheddar, Bacon',esc:[],usa:{e11:.4,e14:.08,e5:.05}},
   {id:'p10',cat:'porcoes',nome:'Batata frita pequena',preco:12,desc:'',ingr:'',esc:[],usa:{e11:.2}},
@@ -468,7 +468,13 @@ const NOVOS={k:'add1',cat:{id:'sobremesas',nome:'Sobremesas'},prods:[
  {id:'p15',cat:'sobremesas',soLoja:true,nome:'Milkshake',preco:25,desc:'Cremoso e encorpado, com chantilly, granulado e cereja.',ingr:'',esc:['Morango','Ovomaltine','Chocolate'],escT:'Escolha o sabor',img:'img/milkshake.jpg',usa:{}},
  {id:'p16',cat:'sobremesas',soLoja:true,nome:'Banana Split',preco:20,desc:'Sorvete de morango, chocolate e creme, com calda de chocolate, amendoim crocante, chantilly e morango.',ingr:'',esc:[],img:'img/banana-split.jpg',usa:{}},
  {id:'p17',cat:'sobremesas',soLoja:true,nome:'Brownie com sorvete',preco:18,desc:'Brownie quentinho com sorvete e calda de chocolate.',ingr:'',esc:[],img:'img/brownie.jpg',usa:{}}]};
-function addNovos(m){if(!m||!m.prods||m[NOVOS.k])return false;m.cats=m.cats||[];
+// sabores das bebidas e água mineral (preço da água a definir: entra pausada)
+function add2(m){if(!m||!m.prods||m.add2)return false;const f=(id,esc,escT)=>{const p=m.prods.find(x=>x.id===id);if(p&&!(p.esc&&p.esc.length)){p.esc=esc;p.escT=escT}};
+ f('p6',['Coca-Cola','Coca-Cola Zero','Guaraná','Guaraná Zero','Fanta Uva','Fanta Laranja'],'Escolha o sabor');f('p7',['Laranja','Goiaba','Morango'],'Escolha o sabor');
+ if(!m.prods.find(x=>x.id==='p18')){const i=m.prods.findIndex(x=>x.id==='p7');m.prods.splice(i<0?m.prods.length:i+1,0,{id:'p18',cat:'bebidas',nome:'Água mineral',preco:0,desc:'',ingr:'',esc:['Sem gás','Com gás'],escT:'Escolha a água',usa:{},ativo:false})}
+ m.add2=1;return true}
+function addNovos(m){const a=add1(m),b=add2(m);return a||b}
+function add1(m){if(!m||!m.prods||m[NOVOS.k])return false;m.cats=m.cats||[];
  if(!m.cats.find(c=>c.id===NOVOS.cat.id)){const i=m.cats.findIndex(c=>c.id==='bebidas');m.cats.splice(i<0?m.cats.length:i,0,{...NOVOS.cat})}
  NOVOS.prods.forEach(p=>{if(!m.prods.find(x=>x.id===p.id))m.prods.push({ativo:true,...JSON.parse(JSON.stringify(p))})});
  m.adds=m.adds||{};if(!m.adds[NOVOS.cat.id])m.adds[NOVOS.cat.id]=[];m[NOVOS.k]=1;return true}
@@ -549,7 +555,7 @@ function renderBag(){setTimeout(()=>{try{onlBar()}catch(e){}});const n=cart.redu
 
 /* ---- janela do produto (cliente e balcão) ---- */
 let cur=null;
-const SABC=c=>/morango/i.test(c)?'#e0567a':/ovomaltine/i.test(c)?'#f28c1b':/chocolate/i.test(c)?'#5a2a18':/baunilha|creme/i.test(c)?'#e9c46a':'#6b0103';
+const SABC=c=>/guaran.*zero/i.test(c)?'#1b5e20':/guaran/i.test(c)?'#2e9e44':/zero/i.test(c)?'#1b1b1b':/coca/i.test(c)?'#d3141c':/uva/i.test(c)?'#6a1b9a':/laranja/i.test(c)?'#f28c1b':/morango/i.test(c)?'#e0567a':/goiaba/i.test(c)?'#e8606a':/ovomaltine/i.test(c)?'#f28c1b':/chocolate/i.test(c)?'#5a2a18':/com g[aá]s/i.test(c)?'#1565c0':/sem g[aá]s|água/i.test(c)?'#4fa3d9':/lim[aã]o/i.test(c)?'#43a047':/maracuj/i.test(c)?'#e6b800':/abacaxi/i.test(c)?'#d4a017':/baunilha|creme/i.test(c)?'#c9a227':'#6b0103';
 function openProd(id,mode,ei){
  const p=prod(id);if(!p)return;const old=ei!=null?(mode==='cli'?cart:T.items)[ei]:null;
  const dv=mode==='pdv'&&T.tipo==='Para viagem';
@@ -559,10 +565,10 @@ function openProd(id,mode,ei){
  $('#mProd').innerHTML=`<div class="top"><h2>${esc(p.nome)}</h2>${X}</div>
   ${mode==='cli'?`<div class="mpic">${picOf(p)}</div>`:''}
   <p style="color:var(--mut);margin:6px 0 4px">${esc(p.desc)}</p><b class="money" style="color:var(--wine2);font-size:19px">${R(p.preco)}</b>
-  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${/sabor/i.test(p.escT||'')?`<div class="sabg">${p.esc.map(c=>`<button type="button" class="sab ${c===cur.ch?'on':''}" data-ch="${esc(c)}" style="--sc:${SABC(c)}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`:p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}</span></button>`).join('')}</div>`:''}
+  ${p.esc?.length?`<div class="blk"><h3>${esc(p.escT||'Escolha o queijo')} <small class="req">obrigatório</small></h3>${!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="sabg">${p.esc.map(c=>`<button type="button" class="sab ${c===cur.ch?'on':''}" data-ch="${esc(c)}" style="--sc:${SABC(c)}"><i></i><span>${esc(c)}</span></button>`).join('')}</div>`:p.esc.map((c,i)=>`<button type="button" class="opt chq ${c===cur.ch?'on':''}" data-ch="${esc(c)}"><i class="rdo"></i><span>${esc(c)}</span></button>`).join('')}</div>`:''}
   ${ing.length?`<div class="blk"><h3>Quer tirar algum ingrediente? <small>toque para tirar</small></h3><div class="rm">${ing.map(i=>`<button data-rm="${esc(i)}" class="${cur.rm.has(i)?'on':''}">${esc(i)}</button>`).join('')}</div></div>`:''}
   ${ad.length?`<div class="blk"><h3>Adicionais <small>opcional</small></h3>${ad.map((a,i)=>`<div class="opt"><span>${esc(a[0])}<br><small class="money" style="color:var(--mut)">+ ${R(a[1])} cada</small></span><div class="qbig"><button data-ac="${i}" data-d="1" aria-label="Mais ${esc(a[0])}">+</button><b id="ac${i}" class="${cur.ad[i]?'':'z'}">${cur.ad[i]}</b><button data-ac="${i}" data-d="-1" aria-label="Menos ${esc(a[0])}">−</button></div></div>`).join('')}</div>`:''}
-  <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="Ex.: bem passado, molho à parte">${esc(old?.obs||'')}</textarea></div>
+  <div class="blk"><h3>Observação <small>opcional</small></h3><textarea id="obs" placeholder="${p.cat==='bebidas'?'Ex.: bem gelado, sem gelo':p.cat==='sobremesas'?'Ex.: sem morango, calda à parte':'Ex.: bem passado, molho à parte'}">${esc(old?.obs||'')}</textarea></div>
   <div class="blk" id="mQty"><h3>Quantidade ${mode==='pdv'?'<small class="req">obrigatório</small>':'<small>quantos para cada</small>'}</h3>${mode==='pdv'?(p.soLoja?'<p style="margin:0 0 6px;color:var(--mut)">Só para <b>consumir na loja</b>.</p>':'<p style="margin:0 0 6px;color:var(--mut)">Quantos vão comer na loja e quantos vão levar?</p>'):''}${(mode==='cli'?[['via','Quantos?']]:p.soLoja?[['loja','Comer na loja']]:[['loja','Comer na loja'],['via','Para viagem']]).map(([k,l])=>`<div class="opt"><span style="font-weight:700;font-size:18px">${l}</span><div class="qbig"><button data-q="${k}" data-d="1" aria-label="Mais ${l}">+</button><b id="mq-${k}"></b><button data-q="${k}" data-d="-1" aria-label="Menos ${l}">−</button></div></div>`).join('')}${mode==='pdv'?'<p style="margin:8px 0 0;color:var(--mut);font-size:14px">Toque no <b>+</b> uma vez para cada lanche e no <b>−</b> para tirar.</p>':''}</div>
   <div class="row">
   <button class="btn gold" id="mAdd" style="flex:1"><span>${old?'Salvar alterações':'Adicionar'}</span><span class="money" id="mTot"></span></button></div>
