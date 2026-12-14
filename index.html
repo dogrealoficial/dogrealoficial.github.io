@@ -312,6 +312,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pins{display:flex;justify-content:center;gap:14px;margin:16px 0 4px}.pins i{width:18px;height:18px;border-radius:50%;border:2px solid var(--wine)}.pins i.on{background:var(--wine)}
 .mbl{flex:1;min-height:54px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-size:16px}
 .mbc{margin-top:12px;border-width:2px}
+.entg{display:inline-block;margin:3px 0 1px;padding:3px 10px;border-radius:8px;background:#1f9d55;color:#fff;font-weight:800;font-size:14px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:12px}
 .fgrid button{min-height:64px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-weight:700;font-size:17px}
 </style>
@@ -855,20 +856,20 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  <div class="tot big"><span>Total</span><span class="money">${R(tot)}</span></div>
  <button class="btn gold" id="okGo" style="width:100%;margin-top:12px;min-height:58px;font-size:19px" ${fech||ind||onlSending?'disabled':''}>${onlSending?'Enviando…':'Enviar pedido'}</button>`:''}`;
 }
-const OSTEP=['novo','aceito','preparo','saiu'],OFIM=['saiu','recusado','cancelado'];
+const OSTEP=['novo','aceito','preparo','saiu','entregue'],OFIM=['entregue','recusado','cancelado'];
 function renderOnlSt(last){const st=last.st||'novo',k=OSTEP.indexOf(st),bad=st==='recusado'||st==='cancelado';
- const steps=[['Pedido enviado','Esperando a loja aceitar…'],['Pedido aceito',`Pedido nº ${pad(last.n||0)}`],['Em preparo','Seu lanche está sendo feito'],['Saiu para entrega','O motoboy está a caminho!']];
+ const steps=[['Pedido enviado','Esperando a loja aceitar…'],['Pedido aceito',`Pedido nº ${pad(last.n||0)}`],['Em preparo','Seu lanche está sendo feito'],['Saiu para entrega','O motoboy está a caminho!'],['Entregue','Pedido entregue! Bom apetite 😋']];
  $('#mCart').innerHTML=`<div class="top"><h2>Seu pedido</h2>${X}</div>
  ${bad?`<div style="text-align:center;padding:18px 4px"><div style="font-size:50px">😕</div><h2 style="margin:6px 0">${st==='recusado'?'A loja não pôde aceitar o seu pedido':'O pedido foi cancelado pela loja'}</h2><p style="margin:0">Se quiser, chame a gente no WhatsApp ou no Instagram.</p></div>`:
- `<div class="osteps">${steps.map(([t,sub],i)=>`<div class="ostep ${i<k?'ok':i===k?'now':''}"><i>${i<k||(i===k&&i===3)?'✓':i+1}</i><div><b>${t}</b>${i===k?`<small>${esc(sub)}</small>`:''}</div></div>`).join('')}</div>`}
+ `<div class="osteps">${steps.map(([t,sub],i)=>`<div class="ostep ${i<k?'ok':i===k?'now':''}"><i>${i<k||(i===k&&i===4)?'✓':i+1}</i><div><b>${t}</b>${i===k?`<small>${esc(sub)}</small>`:''}</div></div>`).join('')}</div>`}
  <p class="hint" style="margin-top:14px;text-align:center">Total: <b>${R(last.total||0)}</b> · ${esc(last.pag||'')}</p>
- <button class="btn alt" id="okNovo" style="width:100%;margin-top:10px">Fazer outro pedido</button>`}
+ <button class="btn ${st==='entregue'?'gold':'alt'}" id="okNovo" style="width:100%;margin-top:10px">Fazer outro pedido</button>`}
 async function onlCheck(){const last=ls.get('lastOnl',null);if(!last||OFIM.includes(last.st)||Date.now()-last.at>4*3600000)return;
- try{const d=await fsGet('online/'+last.id);if(d.st&&d.st!==last.st){last.st=d.st;last.n=d.n||last.n;ls.set('lastOnl',last);if('vibrate'in navigator)try{navigator.vibrate(200)}catch(e){}}}catch(e){}
+ try{const d=await fsGet('online/'+last.id);if(d.st&&d.st!==last.st){last.st=d.st;last.n=d.n||last.n;if(d.st==='entregue')last.fimAt=Date.now();ls.set('lastOnl',last);if('vibrate'in navigator)try{navigator.vibrate(200)}catch(e){}}}catch(e){}
  onlBar();if($('#ovCart').classList.contains('on')&&!cart.length)renderOnl()}
-function onlBar(){let b=$('#onlBar');const last=ls.get('lastOnl',null),show=location.hash.slice(1)===''&&last&&Date.now()-last.at<4*3600000&&!cart.length;
- if(!b){b=document.createElement('button');b.id='onlBar';b.className='bag';b.onclick=()=>{renderCart();open('ovCart')};$('#v-menu').appendChild(b)}
- b.classList.toggle('on',!!show);if(show)b.innerHTML=`<span>🛵 Seu pedido: <b>${{novo:'enviado',aceito:'aceito',preparo:'em preparo',saiu:'saiu para entrega',recusado:'não aceito',cancelado:'cancelado'}[last.st||'novo']}</b></span><span>Ver</span>`}
+function onlBar(){let b=$('#onlBar');{const l0=ls.get('lastOnl',null);if(l0&&l0.st==='entregue'&&Date.now()-(l0.fimAt||l0.at)>15*60000)ls.set('lastOnl',null)}const last=ls.get('lastOnl',null),show=location.hash.slice(1)===''&&last&&Date.now()-last.at<4*3600000&&!cart.length;
+ if(!b){b=document.createElement('button');b.id='onlBar';b.className='bag';b.onclick=()=>{const l=ls.get('lastOnl',null);if(l&&l.st==='entregue'){ls.set('lastOnl',null);onlBar();return}renderCart();open('ovCart')};$('#v-menu').appendChild(b)}
+ b.classList.toggle('on',!!show);b.style.background=show&&last.st==='entregue'?'#1f9d55':'';if(show)b.innerHTML=last.st==='entregue'?`<span>✅ <b>Pedido entregue!</b> Bom apetite 😋</span><span>OK</span>`:`<span>🛵 Seu pedido: <b>${{novo:'enviado',aceito:'aceito',preparo:'em preparo',saiu:'saiu para entrega',recusado:'não aceito',cancelado:'cancelado'}[last.st||'novo']}</b></span><span>Ver</span>`}
 setInterval(()=>{if(location.hash.slice(1)==='')onlCheck()},8000);
 $('#mCart').addEventListener('input',e=>{const k=e.target.dataset.ok;if(!k)return;if(k==='cep'){const f=fmtCep(e.target.value);if(f!==e.target.value)e.target.value=f}OK[k]=e.target.value;ls.set('onlCk',OK);if(k==='cep'){clearTimeout(cepT);cepT=setTimeout(()=>cepBusca(OK.cep),500)}});
 $('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'&&e.target.tagName==='SELECT'){OK.bairro=e.target.value;ls.set('onlCk',OK);renderOnl()}if(e.target.id==='okST'){OK.semTroco=e.target.checked;ls.set('onlCk',OK);renderOnl()}});
@@ -1185,7 +1186,7 @@ async function dlFetch(a,b){const k=a+'_'+b,c=DLC[k];if(c&&(c.ok||Date.now()-c.t
  const ap=apps.loja;if(!CL.on||!ap)throw new Error('sem painel');
  const snap=await ap.F.getDocs(ap.F.query(ap.F.collection(ap.db,'online'),ap.F.where('at','>=',a),ap.F.where('at','<',b)));
  const l=[];snap.docs.forEach(d=>{const x=d.data();if(!x||x.st==='novo'||(+x.at||0)<ZERO)return;
-  l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',st:x.st||'',nome:String(x.nome||''),moto:x.st==='saiu'?(String(x.dev||'').startsWith('mb:')?String(x.dev).slice(3,43):'Loja (sem motoboy)'):'',saiuAt:x.st==='saiu'?+x.okAt||0:0,
+  l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',st:x.st||'',nome:String(x.nome||''),moto:x.st==='saiu'||x.st==='entregue'?(String(x.dev||'').startsWith('mb:')?String(x.dev).slice(3,43):'Loja (sem motoboy)'):'',saiuAt:x.st==='saiu'||x.st==='entregue'?+x.okAt||0:0,
    items:(x.items||[]).map(i=>({nome:String(i.nome||'Item'),qty:+i.qty||1,preco:+i.preco||0,adds:Array.isArray(i.adds)?i.adds:[]}))})});
  DLC[k]={l,t:Date.now(),ok:b<Date.now()-864e5,at:1};return l}
 function renderRel(){
@@ -1696,16 +1697,16 @@ function onlStop(){if(onlUn){onlUn();onlUn=null}if(onlSU){onlSU();onlSU=null}}
 let onlSU=null;
 function onlSaiuStart(){if(onlSU||!clU||!apps.loja||!ls.get('onl',false))return;const c=apps.loja;
  onlSU=c.F.onSnapshot(c.F.query(c.F.collection(c.db,'online'),c.F.where('okAt','>=',Date.now()-16*3600000)),snap=>{const sa=[];
-  snap.docs.forEach(d=>{const x=d.data();if(x.st!=='saiu')return;const o=ORD.find(y=>y.onlId===d.id);if(!o||o.onlSt==='saiu'||o.cancel)return;
-   o.onlSt='saiu';o.saiuAt=+x.okAt||Date.now();const dv=String(x.dev||'');if(dv.startsWith('mb:'))o.moto=dv.slice(3,43);sa.push(o)});
-  if(!sa.length)return;sv.ord();sa.forEach(o=>{syncOrder(o);ev('online',`Pedido do site #${pad(o.n)} (${o.cli}) saiu para entrega${o.moto?' com '+o.moto:''}`,null,o.moto||undefined)});
-  toast(sa.map(o=>`#${pad(o.n)} saiu${o.moto?' com '+o.moto:''}`).join(' · '));refresh();if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()},
+  snap.docs.forEach(d=>{const x=d.data();if(x.st!=='saiu'&&x.st!=='entregue')return;const o=ORD.find(y=>y.onlId===d.id);if(!o||o.onlSt===x.st||o.onlSt==='entregue'||o.cancel)return;
+   const t=+x.okAt||Date.now();if(!o.saiuAt)o.saiuAt=t;if(x.st==='entregue')o.entAt=t;o.onlSt=x.st;const dv=String(x.dev||'');if(dv.startsWith('mb:'))o.moto=dv.slice(3,43);sa.push(o)});
+  if(!sa.length)return;sv.ord();sa.forEach(o=>{syncOrder(o);ev('online',`Pedido do site #${pad(o.n)} (${o.cli}) ${o.onlSt==='entregue'?'foi entregue':'saiu para entrega'}${o.moto?' por '+o.moto:''}`,null,o.moto||undefined)});
+  toast(sa.map(o=>`#${pad(o.n)} ${o.onlSt==='entregue'?'✅ entregue':'saiu'}${o.moto?' · '+o.moto:''}`).join(' · '));refresh();if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()},
   ()=>{onlSU=null;setTimeout(onlSaiuStart,60000)})}
 setInterval(()=>{if(onlSU){onlSU();onlSU=null;onlSaiuStart()}},6*3600000);
 function onlStatus(){if(!CL.on||!ls.get('onl',false)&&!onlWas)return;onlWas=ls.get('onl',false);put('publico','status',{aberto:!!(onlWas&&clU&&(delMode()?ls.get('dlAb',true):CX)),at:Date.now(),dev:DEV})}
 let onlWas=false;setInterval(()=>{if(ls.get('onl',false))onlStatus()},60000);
 const onlUnit=it=>{const p=prod(it.pid);if(!p)return Math.max(0,+it.preco||0);const ad=addsOf(p.cat);return p.preco+(it.adds||[]).reduce((s,a)=>s+((ad.find(x=>x[0]===a)||[0,0])[1]),0)};
-const ONLST={novo:'Novo',aceito:'Aceito',preparo:'Em preparo',saiu:'Saiu para entrega',recusado:'Recusado',cancelado:'Cancelado'};
+const ONLST={novo:'Novo',aceito:'Aceito',preparo:'Em preparo',saiu:'Saiu para entrega',entregue:'Entregue ✅',recusado:'Recusado',cancelado:'Cancelado'};
 const onlPend=()=>{const d=ls.get('onlDone',[]);return Object.keys(ONLP).filter(id=>!d.includes(id)&&(ONLP[id].at||0)>=ZERO).sort((a,b)=>(ONLP[a].at||0)-(ONLP[b].at||0))};
 const onlAnd=()=>todayOrders().filter(o=>o.online&&!o.cancel&&(o.onlSt==='aceito'||o.onlSt==='preparo'));
 function onlSet(id,d){try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',id),{...d,dev:DEV,okAt:Date.now()}).catch(()=>{})}catch(e){}}
@@ -1757,7 +1758,7 @@ function dlBar(){const hoje=dkey(Date.now()),ont=dkey(Date.now()-864e5),k=dlK(),
 function dlNome(){const k=dlK(),[y,m,d]=k.split('-');return k===dkey(Date.now())?'hoje':k===dkey(Date.now()-864e5)?'ontem':`${d}/${m}/${y}`}
 function dlList(os,vazio,saiu){const ok=os.filter(o=>!o.cancel&&o.onlSt!=='cancelado'),nome=dlNome();
  return`<div class="box" style="margin-top:8px"><p style="margin:0 0 6px;color:var(--mut)">${os.length?`<b>${ok.length} pedido${ok.length===1?'':'s'}</b> ${nome} · total <b>${R(ok.reduce((t,o)=>t+(+o.total||0),0))}</b>${os.length>ok.length?` · ${os.length-ok.length} cancelado${os.length-ok.length>1?'s':''}`:''}`:vazio+' '+nome+'.'}</p>
- ${os.map(o=>{const c=o.cancel||o.onlSt==='cancelado';return`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:50px;align-items:center;${c?'opacity:.55':''}"><span>${hm(o.at)} · #${pad(o.n)} · <u>${esc(o.cli||'')}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small><br><small style="color:var(--mut)">${c?'<b class="down">CANCELADO</b>':esc(ONLST[o.onlSt]||'')} · ${esc(o.pag||'')}</small>${o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)}${o.moto?' com '+esc(o.moto):''} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`}).join('')}</div>`}
+ ${os.map(o=>{const c=o.cancel||o.onlSt==='cancelado';return`<div class="tot" data-od="${esc(o.id)}" role="button" style="cursor:pointer;min-height:50px;align-items:center;${c?'opacity:.55':''}"><span>${hm(o.at)} · #${pad(o.n)} · <u>${esc(o.cli||'')}</u> · ${esc(o.bairro||'')} <small style="color:var(--wine)">📍 ver</small><br><small style="color:var(--mut)">${c?'<b class="down">CANCELADO</b>':esc(ONLST[o.onlSt]||'')} · ${esc(o.pag||'')}</small>${o.onlSt==='entregue'?`<br><span class="entg">✅ Entregue${o.entAt?' às '+hm(o.entAt):''}</span>`:''}${o.saiuAt?`<br><small style="color:${(o.saiuAt-o.at)/60000>PRAZO()?'var(--bad)':'var(--ok)'};font-weight:700">saiu às ${hm(o.saiuAt)}${o.moto?' com '+esc(o.moto):''} · levou ${Math.round((o.saiuAt-o.at)/60000)} min</small>`:''}</span><span class="money">${R(o.total)}</span></div>`}).join('')}</div>`}
 function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false);wakeOn();
  if(!CL.on){g.innerHTML='<div class="box" style="max-width:640px;margin:20px auto;text-align:center"><h2>Aparelho sem painel</h2><p>Para receber os pedidos do site, este aparelho precisa estar ligado ao painel. Peça para o gerente conectar em <b>Configurar → Aparelho</b>.</p></div>';return}
  if(!on){g.innerHTML=`<div class="box" style="max-width:640px;margin:20px auto;text-align:center;padding:28px 16px"><div style="font-size:48px">🛵</div><h2 style="margin:6px 0">Receber os pedidos do site neste aparelho?</h2>
@@ -1794,7 +1795,7 @@ setInterval(tmrTick,1000);
 // detalhes do pedido do site: endereço, mapinha, telefone (também depois que saiu para entrega)
 function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.tel||'').replace(/\D/g,'');
  $('#mB').innerHTML=`<div class="top"><h2>#${pad(o.n)} · ${esc(o.cli||'')}</h2>${X}</div>
- <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>${o.onlSt==='aceito'||o.onlSt==='preparo'?tmrHTML(o)+`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`:`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}">Reimprimir</button></div>`}
+ <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>${o.onlSt==='aceito'||o.onlSt==='preparo'?tmrHTML(o)+`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`:`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button>${o.onlSt==='saiu'?`<button class="btn" data-oe="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px;background:#1f9d55;border-color:#1f9d55;color:#fff">✅ Finalizar entrega</button>`:''}</div>${o.onlSt==='entregue'?`<p style="margin:8px 0 0"><span class="entg">✅ Entregue${o.entAt?' às '+hm(o.entAt):''}${o.moto?' por '+esc(o.moto):''}</span></p>`:''}`}
  <h3 style="margin:14px 0 4px">Endereço</h3><p style="margin:0;font-size:18px">${esc(endTxt(o.end)||'(só a localização)')}${o.bairro?'<br><b>'+esc(o.bairro)+'</b>':''}</p>
  ${q?locMap(q).replace('id="locMap"','')+`<p style="margin:12px 0 6px;font-weight:700">Abrir a rota no:</p><div class="row" style="margin:0"><a class="btn gold" href="https://www.google.com/maps/dir/?api=1&destination=${esc(q)}&travelmode=driving" target="_blank" rel="noopener" style="flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none">🗺️ Google Maps</a><a class="btn" href="https://waze.com/ul?ll=${esc(q)}&navigate=yes" target="_blank" rel="noopener" style="flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:#33ccff;color:#06283d;border-color:#33ccff">🚗 Waze</a></div>`:'<p style="margin:8px 0 0;color:var(--mut)">O cliente não mandou a localização.</p>'}
  ${tel?`<h3 style="margin:16px 0 4px">Telefone</h3><div class="row"><a class="btn alt" href="tel:${esc(tel)}" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">📞 Ligar</a><a class="btn alt" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(o.tel)}</p>`:''}
@@ -1843,7 +1844,10 @@ const onlClick=async e=>{
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}): ${ONLST[o.onlSt]}`);toast(`#${pad(o.n)}: ${ONLST[o.onlSt]}`);onlProc();onlList()}
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!PR('d').ch&&!(await connectPrinter('d')))return;try{await printLines(ticketLines(o),1,'d');toast('Reimpresso na impressora do delivery')}catch(err){toast('Falha ao imprimir')}}};
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
-$('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}});
+$('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}
+ const fe=e.target.closest('[data-oe]');if(fe){const o=ORD.find(x=>x.id===fe.dataset.oe);if(!o)return;close('ovB');o.onlSt='entregue';o.entAt=Date.now();sv.ord();syncOrder(o);
+  try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',o.onlId),{st:'entregue',dev:o.moto?'mb:'+o.moto:DEV,okAt:o.entAt}).catch(()=>{})}catch(err){}
+  ev('online',`Pedido do site #${pad(o.n)} (${o.cli}) finalizado pela loja: entregue`);toast(`#${pad(o.n)} ✅ entregue`);refresh();if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()}});
 $('#mA').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}});
 $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}
  if(e.target.id==='dlSom'){ls.set('dlSom',e.target.value);beep(e.target.value);return}
@@ -2080,14 +2084,14 @@ function mbStart(){if(mbUn||!MB||!clU||!apps.loja)return;const c=apps.loja;
 setInterval(()=>{if(mbUn){mbStop();mbStart()}},6*3600000);
 function mbRotas(x){const u=endMap(x.end),q=u?u.split('q=')[1]:'',addr=[endTxt(x.end),x.bairro].filter(Boolean).join(', ');
  return{gm:'https://www.google.com/maps/dir/?api=1&destination='+(q||encodeURIComponent(addr))+'&travelmode=driving',wz:q?'https://waze.com/ul?ll='+q+'&navigate=yes':'https://waze.com/ul?q='+encodeURIComponent(addr)+'&navigate=yes'}}
-function mbCard(x){const r=mbRotas(x),tel=String(x.tel||'').replace(/\D/g,''),n=(x.items||[]).reduce((t,i)=>t+(+i.qty||0),0),tr=x.pag==='Dinheiro'&&+x.troco>(+x.total||0)?(+x.troco)-(+x.total||0):0;
+function mbCard(x,rota){const r=mbRotas(x),tel=String(x.tel||'').replace(/\D/g,''),n=(x.items||[]).reduce((t,i)=>t+(+i.qty||0),0),tr=x.pag==='Dinheiro'&&+x.troco>(+x.total||0)?(+x.troco)-(+x.total||0):0;
  return`<div class="box mbc"><div class="tot" style="margin:0;align-items:center"><b style="font-size:21px">${x.n?'#'+pad(x.n)+' · ':''}${esc(x.nome||'')}</b><span class="badge ${x.st==='preparo'?'low':''}">${esc(ONLST[x.st]||'')}</span></div>
  <p style="margin:6px 0 0;font-size:18px">${esc(endTxt(x.end)||'(o cliente mandou só a localização)')}${x.bairro?'<br><b>'+esc(x.bairro)+'</b>':''}</p>
  <div class="row" style="margin-top:10px"><a class="btn gold mbl" href="${esc(r.gm)}" target="_blank" rel="noopener">🗺️ Google Maps</a><a class="btn mbl" href="${esc(r.wz)}" target="_blank" rel="noopener" style="background:#33ccff;color:#06283d;border-color:#33ccff">🚗 Waze</a></div>
  ${tel?`<div class="row" style="margin-top:6px"><a class="btn alt mbl" href="tel:${esc(tel)}">📞 Ligar</a><a class="btn alt mbl" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(x.tel||'')}</p>`:''}
  <div class="tot big" style="margin-top:8px"><span>${n} ite${n===1?'m':'ns'} · ${esc(x.pag||'')}</span><span class="money">${R(+x.total||0)}</span></div>
  ${x.pag==='Dinheiro'?`<p style="margin:4px 0 0;font-weight:800;color:var(--wine)">💵 Cobrar ${R(+x.total||0)} em dinheiro${tr?` · cliente paga com ${R(+x.troco)} · <u>levar ${R(tr)} de troco</u>`:' · sem troco'}</p>`:x.pag==='Cartão'?'<p style="margin:4px 0 0;font-weight:800;color:var(--wine)">💳 Levar a maquininha</p>':''}
- <button class="btn gold" data-mbs="${esc(x.id)}" style="width:100%;min-height:60px;font-size:19px;margin-top:12px">🛵 Saiu para entrega</button></div>`}
+ ${rota?`<button class="btn" data-mbe="${esc(x.id)}" style="width:100%;min-height:60px;font-size:19px;margin-top:12px;background:#1f9d55;border-color:#1f9d55;color:#fff">✅ Finalizar entrega</button>`:`<button class="btn gold" data-mbs="${esc(x.id)}" style="width:100%;min-height:60px;font-size:19px;margin-top:12px">🛵 Saiu para entrega</button>`}</div>`}
 function motoView(){const g=$('#mbPg');if(!g)return;
  if(MB&&FUNCS.length&&!MOTOS().some(f=>f.id===MB.id)){MB=null;ls.set('mb',null);mbStop()}
  $('#mbWho').style.display=MB?'':'none';$('#mbWho').textContent=MB?'🛵 '+MB.nome:'';$('#mbOut').style.display=MB?'':'none';
@@ -2100,11 +2104,13 @@ function motoView(){const g=$('#mbPg');if(!g)return;
   ${ms.length?`<div class="fgrid">${ms.map(f=>`<button data-mbf="${esc(f.id)}">🛵 ${esc(f.nome)}</button>`).join('')}</div>`:'<div class="box" style="margin-top:14px"><p style="margin:0">Nenhum motoboy cadastrado ainda. O gerente cadastra em <b>Configurar → Funcionários</b>, marcando <b>🛵 Motoboy</b>.</p></div>'}${sair}`;return}
  if(!mbUn)mbStart();
  const L=Object.entries(MBD).map(([id,x])=>({...x,id})),fila=L.filter(x=>x.st==='aceito'||x.st==='preparo').sort((a,b)=>(+a.at||0)-(+b.at||0)),
-  meus=L.filter(x=>x.st==='saiu'&&x.dev==='mb:'+MB.nome&&dkey(+x.okAt||0)===dkey(Date.now())).sort((a,b)=>(+b.okAt||0)-(+a.okAt||0));
+  eu=x=>x.dev==='mb:'+MB.nome,rota=L.filter(x=>x.st==='saiu'&&eu(x)).sort((a,b)=>(+a.okAt||0)-(+b.okAt||0)),
+  meus=L.filter(x=>x.st==='entregue'&&eu(x)&&dkey(+x.okAt||0)===dkey(Date.now())).sort((a,b)=>(+b.okAt||0)-(+a.okAt||0));
  g.innerHTML=`${!clU?'<p class="hint" style="margin-top:12px">Conectando… precisa de internet.</p>':''}
+ ${rota.length?`<h2 style="margin:16px 0 0">🛵 Em rota com você (${rota.length})</h2><p style="margin:2px 0 0;color:var(--mut)">Ao entregar, toque em <b>Finalizar entrega</b>.</p>${rota.map(x=>mbCard(x,1)).join('')}`:''}
  <h2 style="margin:16px 0 0">Para entregar ${fila.length?'('+fila.length+')':''}</h2><p style="margin:2px 0 0;color:var(--mut)">Pedidos aceitos e em preparo, do mais antigo para o mais novo. Ao sair com o pedido, toque em <b>Saiu para entrega</b>.</p>
  ${fila.length?fila.map(mbCard).join(''):'<div class="box" style="margin-top:12px;text-align:center;padding:24px"><p style="margin:0;font-size:18px">Nenhum pedido para entregar agora 👍</p><p style="margin:6px 0 0;color:var(--mut)">Os pedidos aparecem aqui sozinhos.</p></div>'}
- <h2>Minhas entregas de hoje ${meus.length?'('+meus.length+')':''}</h2>${meus.length?`<div class="box">${meus.map(x=>`<div class="tot"><span>${hm(+x.okAt||0)} · ${x.n?'#'+pad(x.n)+' · ':''}${esc(x.nome||'')} · ${esc(x.bairro||'')}<br><small style="color:var(--mut)">${esc(x.pag||'')}</small></span><span class="money">taxa ${R(+x.taxa||0)}</span></div>`).join('')}<div class="tot"><b>Suas taxas de hoje</b><b class="money">${R(meus.reduce((t,x)=>t+(+x.taxa||0),0))}</b></div>${(()=>{const por={};meus.forEach(x=>{por[+x.taxa||0]=(por[+x.taxa||0]||0)+1});return Object.entries(por).sort((a,b)=>+a[0]-+b[0]).map(([t,c])=>`<small style="color:var(--mut);display:block">${c} entrega${c===1?'':'s'} com taxa de ${R(+t)}</small>`).join('')})()}</div>`:'<p style="color:var(--mut);margin:0">Nenhuma ainda.</p>'}${sair}`}
+ <h2>✅ Minhas entregas de hoje ${meus.length?'('+meus.length+')':''}</h2>${meus.length?`<div class="box">${meus.map(x=>`<div class="tot"><span>${hm(+x.okAt||0)} · ${x.n?'#'+pad(x.n)+' · ':''}${esc(x.nome||'')} · ${esc(x.bairro||'')}<br><small style="color:var(--mut)">${esc(x.pag||'')}</small></span><span class="money">taxa ${R(+x.taxa||0)}</span></div>`).join('')}<div class="tot"><b>Suas taxas de hoje</b><b class="money">${R(meus.reduce((t,x)=>t+(+x.taxa||0),0))}</b></div>${(()=>{const por={};meus.forEach(x=>{por[+x.taxa||0]=(por[+x.taxa||0]||0)+1});return Object.entries(por).sort((a,b)=>+a[0]-+b[0]).map(([t,c])=>`<small style="color:var(--mut);display:block">${c} entrega${c===1?'':'s'} com taxa de ${R(+t)}</small>`).join('')})()}</div>`:'<p style="color:var(--mut);margin:0">Nenhuma ainda.</p>'}${sair}`}
 $('#mbPg').addEventListener('click',e=>{
  if(e.target.id==='mbLib'){ls.set('modo','moto');return liberar()}
  if(e.target.id==='mbSair')return gerente('Tirar este celular do modo motoboy',()=>{ls.set('modo','');MB=null;ls.set('mb',null);mbStop();toast('Celular saiu do modo motoboy');location.hash='#balcao'});
@@ -2117,6 +2123,12 @@ $('#mbPg').addEventListener('click',e=>{
     await c.F.updateDoc(c.F.doc(c.db,'online',s.dataset.mbs),{st:'saiu',dev:'mb:'+MB.nome,okAt:Date.now()});
     ev('online',`${MB.nome} saiu para entregar o pedido ${x.n?'#'+pad(x.n):''} (${x.nome}, ${x.bairro||''})`,null,MB.nome);toast('Boa entrega! 🛵')}
    catch(err){toast('Não salvou. Confira a internet e tente de novo.');MBD[s.dataset.mbs]=x;motoView()}})}});
+$('#mbPg').addEventListener('click',e=>{const s=e.target.closest('[data-mbe]');if(!s)return;const x=MBD[s.dataset.mbe];if(!x||!MB)return;
+ ask(`Entregou o pedido ${x.n?'#'+pad(x.n)+' ':''}para ${x.nome}?`,'✅ Entregue',async()=>{
+  try{const c=apps.loja,t=Date.now();MBD[s.dataset.mbe]={...x,st:'entregue',okAt:t};motoView();
+   await c.F.updateDoc(c.F.doc(c.db,'online',s.dataset.mbe),{st:'entregue',dev:'mb:'+MB.nome,okAt:t});
+   ev('online',`${MB.nome} entregou o pedido ${x.n?'#'+pad(x.n):''} (${x.nome}, ${x.bairro||''})`,null,MB.nome);toast('Entrega finalizada ✅')}
+  catch(err){toast('Não salvou. Confira a internet e tente de novo.');MBD[s.dataset.mbe]=x;motoView()}})});
 $('#mbOut').onclick=()=>ask(`Sair, ${MB?MB.nome:''}?`,'Sair',()=>{if(MB)ev('saiu',`${MB.nome} (motoboy) saiu do celular de entregas`,null,MB.nome);MB=null;ls.set('mb',null);mbStop();motoView()});
 
 /* ======================= NAVEGAÇÃO ======================= */
