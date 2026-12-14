@@ -1185,7 +1185,7 @@ async function dlFetch(a,b){const k=a+'_'+b,c=DLC[k];if(c&&(c.ok||Date.now()-c.t
  const ap=apps.loja;if(!CL.on||!ap)throw new Error('sem painel');
  const snap=await ap.F.getDocs(ap.F.query(ap.F.collection(ap.db,'online'),ap.F.where('at','>=',a),ap.F.where('at','<',b)));
  const l=[];snap.docs.forEach(d=>{const x=d.data();if(!x||x.st==='novo'||(+x.at||0)<ZERO)return;
-  l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',
+  l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',st:x.st||'',nome:String(x.nome||''),moto:x.st==='saiu'?(String(x.dev||'').startsWith('mb:')?String(x.dev).slice(3,43):'Loja (sem motoboy)'):'',saiuAt:x.st==='saiu'?+x.okAt||0:0,
    items:(x.items||[]).map(i=>({nome:String(i.nome||'Item'),qty:+i.qty||1,preco:+i.preco||0,adds:Array.isArray(i.adds)?i.adds:[]}))})});
  DLC[k]={l,t:Date.now(),ok:b<Date.now()-864e5,at:1};return l}
 function renderRel(){
@@ -1210,6 +1210,7 @@ function renderRel(){
  <div class="kpi"><span>Pedidos</span><b>${r.n}</b><small style="color:var(--mut)">${r.canc?r.canc+' cancelado'+(r.canc>1?'s':''):'nenhum cancelado'}</small></div>
  <div class="kpi"><span>Ticket médio</span><b class="money">${R(tk)}</b><small style="color:var(--mut)">por pedido</small></div>
  ${DL?`<div class="kpi"><span>Taxas de entrega</span><b class="money">${R(r.taxa)}</b><small style="color:var(--mut)">já dentro do faturamento</small></div>`:`<div class="kpi"><span>Compras de estoque</span><b class="money">${R(r.compras)}</b><small style="color:var(--mut)">${r.ret?'retiradas do caixa '+R(r.ret):'lançadas nas entradas'}</small></div>`}</div>
+ ${DL?mbBox(rp.mb=mbAcerto(dA,g),g):''}
  <h2>Vendas por ${g.u}</h2>
  <div class="box">${r.t?`<p style="margin:0 0 4px">${bestTxt}</p><div class="cols">${vals.map((v,i)=>`<div class="col" title="${esc(labs[i])}: ${R(v)}">${i===bi&&v?`<em style="bottom:calc(${v/mx*100}% * (210 - 46) / 210 + 26px)" class="money">${R(v).replace(/,00$/,'')}</em>`:''}<i class="${i===bi&&v?'best':''}" style="height:calc((100% - 46px) * ${v/mx})"></i><span>${!dense||i%5===0||i===vals.length-1?esc(labs[i]):''}</span></div>`).join('')}</div>`:'<p class="empty">Nenhuma venda neste período.</p>'}</div>
  <div class="g2" style="margin-top:14px"><div class="box"><h3 style="margin-bottom:8px">Formas de pagamento</h3>${bars(r.pay)}</div><div class="box"><h3 style="margin-bottom:8px">${DL?'Por bairro':'Tipo de pedido'}</h3>${bars(DL?r.bai:r.tipo)}</div></div>
@@ -1219,7 +1220,25 @@ function renderRel(){
  <div class="row"><button class="btn alt" id="rpCopy">Copiar resumo para o WhatsApp</button><button class="btn alt" id="rpPrint">Imprimir resumo</button></div>`;
  rp.txt=[`*Dog Real · ${DL?'Delivery':'Loja'} · Relatório ${rp.p==='per'?'do período':rp.p==='mes'?'mensal':rp.p==='ano'?'anual':rp.p==='semana'?'semanal':'do dia'}*`,g.lab,'',`Faturamento: ${R(r.t)}${ch==null?'':` (${ch>=0?'+':''}${ch}% vs ${nm})`}`,`Pedidos: ${r.n}`,`Ticket médio: ${R(tk)}`,`Compras de estoque: ${R(r.compras)}`,'','Pagamentos:',...Object.entries(r.pay).map(([k,v])=>`  ${k}: ${R(v)}`),'','Mais vendidos:',...prods.slice(0,10).map(([k,v],i)=>`  ${i+1}. ${k} — ${v[0]} un`)].join('\n').replace(/ /g,' ');
 }
-$('#rpPg').addEventListener('change',e=>{if(/^rp[AB]$/.test(e.target.id)){const r=perRead('rp');if(r){rp.ref=r;renderRel()}}});
+$('#rpPg').addEventListener('change',e=>{if(/^rp[AB]$/.test(e.target.id)){const r=perRead('rp');if(r){rp.ref=r;renderRel()}}
+ if(e.target.id==='mbDia'){const v=Math.max(0,num(e.target.value)),old=+D.mbDia||0;D.mbDia=v;sv.menu();ev('cardapio',`Diária do motoboy: de ${R(old)} para ${R(v)}`);toast('Diária salva: '+R(v));renderRel()}});
+/* ACERTO DOS MOTOBOYS: quantas entregas cada um fez, por valor de taxa, + diária */
+function mbAcerto(dl,g){const M={};(dl||[]).forEach(o=>{if(!o.moto||o.cancel||o.at<g.a||o.at>=g.b)return;
+  const m=M[o.moto]||(M[o.moto]={n:0,tx:0,por:{},dias:new Set(),l:[]});m.n++;m.tx+=o.taxa;m.por[o.taxa]=(m.por[o.taxa]||0)+1;m.dias.add(dkey(o.at));m.l.push(o)});
+ Object.values(M).forEach(m=>{m.tx=Math.round(m.tx*100)/100;m.l.sort((a,b)=>a.at-b.at)});return M}
+const mbPaga=(k,m)=>{const sem=k.startsWith('Loja'),di=sem?0:m.dias.size*(+D.mbDia||0);return{sem,di,tot:Math.round((m.tx+di)*100)/100}};
+function mbBox(M,g){const ks=Object.keys(M).sort((a,b)=>(a.startsWith('Loja')-b.startsWith('Loja'))||M[b].n-M[a].n),d=+D.mbDia||0;
+ return`<h2>🛵 Acerto dos motoboys</h2><div class="box"><div class="row" style="margin:0 0 10px;align-items:center;gap:8px"><b>Diária do motoboy:</b><input id="mbDia" inputmode="decimal" value="${d?br(d.toFixed(2)):''}" placeholder="0,00" style="width:120px;flex:none"><small style="color:var(--mut);flex-basis:100%">Entra 1 diária por dia em que ele fez entrega. Deixe em branco se não paga diária.</small></div>
+ ${ks.length?ks.map(k=>{const m=M[k],p=mbPaga(k,m);return`<div style="border-top:2px solid var(--line);padding-top:10px;margin-top:10px">
+  <div class="tot" style="margin:0"><b style="font-size:19px">${p.sem?'🏪':'🛵'} ${esc(k)}</b><b>${m.n} entrega${m.n===1?'':'s'}</b></div>
+  ${Object.entries(m.por).sort((a,b)=>+a[0]-+b[0]).map(([t,c])=>`<div class="tot"><span>${c} entrega${c===1?'':'s'} com taxa de ${R(+t)}</span><span class="money">${R(c*+t)}</span></div>`).join('')}
+  <div class="tot"><span>Total das taxas</span><b class="money">${R(m.tx)}</b></div>
+  ${p.sem?'<p style="margin:4px 0 0;color:var(--mut)">Pedidos em que a própria loja tocou em “Saiu para entrega” (sem motoboy marcado).</p>':`<div class="tot"><span>Diária${m.dias.size>1?' × '+m.dias.size+' dias':''}</span><span class="money">${R(p.di)}</span></div><div class="tot big"><b>Pagar a ${esc(k)}</b><b class="money">${R(p.tot)}</b></div>`}
+  <div class="row" style="margin-top:6px"><button class="btn ghost" data-mbv="${esc(k)}" style="flex:1">Ver as entregas</button>${p.sem?'':`<button class="btn alt" data-mbc="${esc(k)}" style="flex:1">Copiar acerto p/ WhatsApp</button>`}</div></div>`}).join(''):'<p style="color:var(--mut);margin:0">Nenhuma entrega saiu neste período.</p>'}</div>`}
+const mbLinha=(o,dd)=>`${dd?new Date(o.at).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' ':''}${hm(o.saiuAt||o.at)} · #${pad(o.n||0)} · ${o.nome||''} · ${o.bairro||''} · taxa ${R(o.taxa)}`;
+$('#rpPg').addEventListener('click',e=>{const v=e.target.closest('[data-mbv]'),c=e.target.closest('[data-mbc]');if(!v&&!c)return;const k=(v||c).dataset[v?'mbv':'mbc'],m=rp.mb&&rp.mb[k];if(!m)return;const dd=m.dias.size>1,p=mbPaga(k,m);
+ if(v){$('#mB').innerHTML=`<div class="top"><h2>${esc(k)} · ${m.n} entrega${m.n===1?'':'s'}</h2>${X}</div><div class="box" style="margin-top:12px">${m.l.map(o=>`<div class="tot"><span>${esc(mbLinha(o,dd).replace(/ · taxa .*$/,''))}</span><span class="money">${R(o.taxa)}</span></div>`).join('')}<div class="tot"><b>Taxas</b><b class="money">${R(m.tx)}</b></div></div>`;return open('ovB')}
+ const g=range(rp.p,rp.ref);copyText([`*Dog Real · Acerto do motoboy*`,`*${k}* · ${g.lab}`,'',`Entregas: ${m.n}`,...Object.entries(m.por).sort((a,b)=>+a[0]-+b[0]).map(([t,c])=>`  ${c} × taxa ${R(+t)} = ${R(c*+t)}`),`Taxas: ${R(m.tx)}`,`Diária${dd?' × '+m.dias.size:''}: ${R(p.di)}`,`*Total a pagar: ${R(p.tot)}*`,'','Entregas:',...m.l.map(o=>'  '+mbLinha(o,dd))].join('\n'),'Acerto copiado: cole no WhatsApp')});
 const relTabs=()=>cxTabs(rpTab==='del'?'del':'loja');
 function cxTabs(cur){const fu=FUNCS.length&&FN&&FN.id!=='gerente'&&!relFull,b=(k,l)=>`<button data-cxt="${k}" class="${cur===k?'on':''}">${l}</button>`;
  return `<div class="rtabs${fu?'':' r3'}">${b('cx','💰 Caixa')}${fu?b('mine','📊 Minhas vendas'):b('loja','🏪 Relatório loja')+b('del','🛵 Relatório delivery')}</div>`}
@@ -2085,7 +2104,7 @@ function motoView(){const g=$('#mbPg');if(!g)return;
  g.innerHTML=`${!clU?'<p class="hint" style="margin-top:12px">Conectando… precisa de internet.</p>':''}
  <h2 style="margin:16px 0 0">Para entregar ${fila.length?'('+fila.length+')':''}</h2><p style="margin:2px 0 0;color:var(--mut)">Pedidos aceitos e em preparo, do mais antigo para o mais novo. Ao sair com o pedido, toque em <b>Saiu para entrega</b>.</p>
  ${fila.length?fila.map(mbCard).join(''):'<div class="box" style="margin-top:12px;text-align:center;padding:24px"><p style="margin:0;font-size:18px">Nenhum pedido para entregar agora 👍</p><p style="margin:6px 0 0;color:var(--mut)">Os pedidos aparecem aqui sozinhos.</p></div>'}
- <h2>Minhas entregas de hoje ${meus.length?'('+meus.length+')':''}</h2>${meus.length?`<div class="box">${meus.map(x=>`<div class="tot"><span>${hm(+x.okAt||0)} · ${x.n?'#'+pad(x.n)+' · ':''}${esc(x.nome||'')} · ${esc(x.bairro||'')}<br><small style="color:var(--mut)">${esc(x.pag||'')}</small></span><span class="money">${R(+x.total||0)}</span></div>`).join('')}<div class="tot"><b>Total</b><b class="money">${R(meus.reduce((t,x)=>t+(+x.total||0),0))}</b></div></div>`:'<p style="color:var(--mut);margin:0">Nenhuma ainda.</p>'}${sair}`}
+ <h2>Minhas entregas de hoje ${meus.length?'('+meus.length+')':''}</h2>${meus.length?`<div class="box">${meus.map(x=>`<div class="tot"><span>${hm(+x.okAt||0)} · ${x.n?'#'+pad(x.n)+' · ':''}${esc(x.nome||'')} · ${esc(x.bairro||'')}<br><small style="color:var(--mut)">${esc(x.pag||'')}</small></span><span class="money">taxa ${R(+x.taxa||0)}</span></div>`).join('')}<div class="tot"><b>Suas taxas de hoje</b><b class="money">${R(meus.reduce((t,x)=>t+(+x.taxa||0),0))}</b></div>${(()=>{const por={};meus.forEach(x=>{por[+x.taxa||0]=(por[+x.taxa||0]||0)+1});return Object.entries(por).sort((a,b)=>+a[0]-+b[0]).map(([t,c])=>`<small style="color:var(--mut);display:block">${c} entrega${c===1?'':'s'} com taxa de ${R(+t)}</small>`).join('')})()}</div>`:'<p style="color:var(--mut);margin:0">Nenhuma ainda.</p>'}${sair}`}
 $('#mbPg').addEventListener('click',e=>{
  if(e.target.id==='mbLib'){ls.set('modo','moto');return liberar()}
  if(e.target.id==='mbSair')return gerente('Tirar este celular do modo motoboy',()=>{ls.set('modo','');MB=null;ls.set('mb',null);mbStop();toast('Celular saiu do modo motoboy');location.hash='#balcao'});
