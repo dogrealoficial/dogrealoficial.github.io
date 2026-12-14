@@ -856,5 +856,5 @@ async function init() {
   applyRatio(); renderBin(); renderTL(); renderInsp(); syncMedia(); draw();
   $('#saveState').textContent = P.clips.length ? 'projeto carregado' : '';
 }
-window.__estudio = { get P() { return P; }, get t() { return t; }, _els: () => els, seek, changed, play, pause, splitAtPlayhead, A };
+window.__estudio = { get P() { return P; }, get t() { return t; }, seek, play, pause, splitAtPlayhead, A };
 init();
