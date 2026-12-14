@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estúdio — Narração e Edição de Vídeo</title>
+<meta name="theme-color" content="#1c1e22">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><b>●</b> Estúdio</h1>
+    <input id="projName" type="text" value="Meu vídeo" aria-label="Nome do projeto">
+    <span id="saveState"></span>
+    <span class="sp"></span>
+    <button id="bNew" title="Começar um projeto vazio">Novo projeto</button>
+    <button id="bExport" class="pri">Exportar vídeo</button>
+  </header>
+
+  <section id="left" class="panel">
+    <div class="tabs">
+      <button data-tab="media" class="on">Mídia</button>
+      <button data-tab="voice">Narração</button>
+      <button data-tab="text">Textos</button>
+    </div>
+
+    <div class="pbody" id="tab-media">
+      <div id="drop">Arraste vídeos, fotos e músicas aqui<br><small>ou toque para escolher arquivos</small></div>
+      <input id="file" type="file" multiple accept="video/*,audio/*,image/*" hidden>
+      <div class="mlist" id="mlist"></div>
+      <p class="hint">Arraste um item para a timeline ou toque em <b>+</b> para colocar no cursor. Tudo fica salvo neste aparelho, nada é enviado para a internet.</p>
+    </div>
+
+    <div class="pbody hide" id="tab-voice">
+      <label>Fonte da voz</label>
+      <select id="vEngine">
+        <option value="piper">Voz IA grátis (roda no navegador)</option>
+        <option value="eleven">ElevenLabs (sua chave de API)</option>
+        <option value="mic">Gravar minha voz (microfone)</option>
+        <option value="file">Tratar um áudio já importado</option>
+      </select>
+
+      <div id="vPiper">
+        <label>Voz</label>
+        <select id="vPiperVoice">
+          <option value="pt_BR-faber-medium">Faber — masculina, português do Brasil</option>
+          <option value="pt_BR-edresson-low">Edresson — masculina, pt-BR (mais leve)</option>
+          <option value="pt_PT-tugão-medium">Tugão — masculina, português de Portugal</option>
+        </select>
+        <p class="hint">Na primeira vez a voz é baixada (cerca de 60 MB) e fica guardada no aparelho.</p>
+      </div>
+
+      <div id="vEleven" class="hide">
+        <label>Chave de API do ElevenLabs</label>
+        <input id="elKey" type="password" placeholder="cole sua chave aqui" autocomplete="off">
+        <div class="row" style="margin-top:6px"><label style="margin:0;flex:none"><input type="checkbox" id="elRemember"> lembrar neste aparelho</label></div>
+        <label>Voz</label>
+        <div class="row"><select id="elVoice"><option value="">— carregue suas vozes —</option></select><button id="elLoad" style="flex:none">Carregar</button></div>
+        <label>Modelo</label>
+        <select id="elModel">
+          <option value="eleven_multilingual_v2">Multilingual v2 (melhor qualidade em português)</option>
+          <option value="eleven_turbo_v2_5">Turbo v2.5 (mais rápido)</option>
+          <option value="eleven_flash_v2_5">Flash v2.5 (mais barato)</option>
+        </select>
+        <label>Estabilidade <span class="val" id="elStabV"></span></label><input id="elStab" type="range" min="0" max="1" step="0.05" value="0.5">
+        <label>Semelhança <span class="val" id="elSimV"></span></label><input id="elSim" type="range" min="0" max="1" step="0.05" value="0.75">
+        <label>Estilo / emoção <span class="val" id="elStyV"></span></label><input id="elSty" type="range" min="0" max="1" step="0.05" value="0.2">
+        <p class="hint">A chave fica só no seu navegador e vai direto para o ElevenLabs. Cada geração gasta créditos do seu plano.</p>
+      </div>
+
+      <div id="vMic" class="hide">
+        <div class="row" style="margin-top:10px"><button id="micRec" class="pri">● Gravar</button><span id="micT" class="hint" style="flex:2">pronto</span></div>
+        <p class="hint">Grave num lugar silencioso, a um palmo do microfone. Depois aplique o tratamento de locutor abaixo.</p>
+      </div>
+
+      <div id="vFile" class="hide">
+        <label>Áudio da sua biblioteca</label>
+        <select id="vFileSel"></select>
+      </div>
+
+      <div id="vScript">
+        <label>Roteiro</label>
+        <textarea id="vText" placeholder="Escreva o texto da narração. Deixe uma linha em branco entre os parágrafos para criar pausas.">Chegou a hora de provar o melhor cachorro-quente da cidade.
+
+Pão macio, salsicha suculenta e aquele molho especial que só a gente tem.
+
+Peça já o seu!</textarea>
+        <p class="hint"><span id="vCount">0</span> caracteres. Dica: vírgulas e pontos ajudam a voz a respirar no lugar certo.</p>
+      </div>
+
+      <div class="box">
+        <h4>Tratamento de voz</h4>
+        <div class="presets" id="presets"></div>
+        <label>Velocidade <span class="val" id="fxSpeedV"></span></label><input id="fxSpeed" type="range" min="0.7" max="1.4" step="0.01" value="1">
+        <label>Tom (grave ↔ agudo) <span class="val" id="fxPitchV"></span></label><input id="fxPitch" type="range" min="-6" max="4" step="0.5" value="0">
+        <label>Corpo (graves) <span class="val" id="fxBassV"></span></label><input id="fxBass" type="range" min="0" max="10" step="0.5" value="0">
+        <label>Presença (clareza) <span class="val" id="fxPresV"></span></label><input id="fxPres" type="range" min="0" max="8" step="0.5" value="0">
+        <label>Compressão <span class="val" id="fxCompV"></span></label><input id="fxComp" type="range" min="0" max="100" step="5" value="0">
+        <label>Ambiente (eco) <span class="val" id="fxRevV"></span></label><input id="fxRev" type="range" min="0" max="40" step="1" value="0">
+        <label>Pausa entre parágrafos <span class="val" id="fxGapV"></span></label><input id="fxGap" type="range" min="0" max="2" step="0.1" value="0.6">
+      </div>
+
+      <div class="row" style="margin-top:12px"><button id="vGo" class="pri">Gerar narração</button></div>
+      <div class="prog hide" id="vProg"><div></div></div>
+      <p class="hint" id="vMsg"></p>
+
+      <div id="vOut" class="box hide">
+        <h4>Resultado</h4>
+        <div class="vu"><audio id="vAudio" controls></audio></div>
+        <div class="row" style="margin-top:8px">
+          <button id="vAdd" class="pri">Pôr na timeline</button>
+          <button id="vAddSub">+ legendas</button>
+          <button id="vDl">Baixar WAV</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pbody hide" id="tab-text">
+      <div class="tplist" id="tplist"></div>
+      <p class="hint">O texto entra na faixa T1, no ponto do cursor. Edite o conteúdo e o estilo no painel Propriedades.</p>
+    </div>
+  </section>
+
+  <section id="mon">
+    <div id="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+    <div class="transport">
+      <button class="ico" id="bStart" title="Início (Home)"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM9.5 12 19 5v14z"/></svg></button>
+      <button class="ico" id="bPrev" title="Quadro anterior (←)"><svg viewBox="0 0 24 24"><path d="M15 5v14l-9-7z"/></svg></button>
+      <button class="ico pri" id="bPlay" title="Tocar / pausar (espaço)"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 5v14l12-7z"/></svg></button>
+      <button class="ico" id="bNext" title="Próximo quadro (→)"><svg viewBox="0 0 24 24"><path d="M9 5v14l9-7z"/></svg></button>
+      <button class="ico" id="bEnd" title="Fim (End)"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM14.5 12 5 19V5z"/></svg></button>
+      <span class="tc" id="tc">00:00:00:00</span>
+      <span class="sp"></span>
+      <select id="ratio" title="Formato do vídeo">
+        <option value="16:9">16:9 YouTube</option>
+        <option value="9:16">9:16 Reels / TikTok</option>
+        <option value="1:1">1:1 Feed</option>
+        <option value="4:5">4:5 Feed vertical</option>
+      </select>
+      <button class="ico" id="bFull" title="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 4v-4h2v6h-6v-2z"/></svg></button>
+    </div>
+  </section>
+
+  <section id="right" class="panel">
+    <div class="ptitle">Propriedades</div>
+    <div class="pbody" id="insp"><p class="hint">Selecione um clipe na timeline para ajustar volume, cor, posição, transições e texto.</p></div>
+  </section>
+
+  <section id="tl">
+    <div class="tlbar">
+      <button id="tSel" class="on" title="Seleção (V)">▲ Seleção</button>
+      <button id="tRaz" title="Lâmina: clique no clipe para cortar (C)">✂ Lâmina</button>
+      <span class="sep"></span>
+      <button id="tSplit" title="Dividir no cursor (S)">Dividir</button>
+      <button id="tDel" title="Excluir (Delete)">Excluir</button>
+      <button id="tRipple" title="Excluir e puxar o resto para trás (Shift+Delete)">Excluir e fechar</button>
+      <span class="sep"></span>
+      <button id="tUndo" title="Desfazer (Ctrl+Z)">↶</button>
+      <button id="tRedo" title="Refazer (Ctrl+Shift+Z)">↷</button>
+      <span class="sep"></span>
+      <button id="tSnap" class="on" title="Ímã: grudar nas bordas">Ímã</button>
+      <label style="margin:0;display:flex;align-items:center;gap:4px;color:var(--mut)"><input type="checkbox" id="duck" checked> Abaixar música na narração</label>
+      <span class="sp"></span>
+      <button id="tZo" title="Menos zoom (-)">−</button>
+      <button id="tFit" title="Ver tudo">Ajustar</button>
+      <button id="tZi" title="Mais zoom (+)">+</button>
+    </div>
+    <div class="tlwrap">
+      <div class="theads" id="theads"></div>
+      <div id="tscroll"><div id="tinner"><div id="ruler"><canvas id="rulerCv" height="24"></canvas></div><div id="tracks"></div><div id="ph"></div><div id="snapline"></div></div></div>
+    </div>
+  </section>
+</div>
+
+<div id="ov" class="hide"><div class="card"><h3 id="ovT">Exportando…</h3><p class="hint" id="ovM"></p><div class="prog"><div id="ovP"></div></div><div class="row" style="margin-top:14px"><button id="ovCancel">Cancelar</button></div></div></div>
+<div id="toast"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
