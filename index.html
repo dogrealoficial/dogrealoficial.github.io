@@ -1657,7 +1657,7 @@ $('#onlBox').addEventListener('click',e=>{
 let onlUn=null;const ONLP={};
 $('#onlPill').onclick=()=>onlList();
 function onlStart(){if(onlUn||!CL.on||!clU||!apps.loja||!ls.get('onl',false))return;const c=apps.loja;
- onlUn=c.F.onSnapshot(c.F.query(c.F.collection(c.db,'online'),c.F.where('st','==','novo')),snap=>{snap.docs.forEach(d=>{ONLP[d.id]=d.data()});onlProc()},err=>{onlUn=null;setTimeout(onlStart,60000)});onlStatus()}
+ onlUn=c.F.onSnapshot(c.F.query(c.F.collection(c.db,'online'),c.F.where('st','==','novo')),snap=>{snap.docChanges().forEach(ch=>{if(ch.type==='removed')delete ONLP[ch.doc.id];else ONLP[ch.doc.id]=ch.doc.data()});onlProc()},err=>{onlUn=null;setTimeout(onlStart,60000)});onlStatus()}
 function onlStop(){if(onlUn){onlUn();onlUn=null}}
 function onlStatus(){if(!CL.on||!ls.get('onl',false)&&!onlWas)return;onlWas=ls.get('onl',false);put('publico','status',{aberto:!!(onlWas&&clU&&(delMode()?ls.get('dlAb',true):CX)),at:Date.now(),dev:DEV})}
 let onlWas=false;setInterval(()=>{if(ls.get('onl',false))onlStatus()},60000);
@@ -1667,21 +1667,21 @@ const onlPend=()=>{const d=ls.get('onlDone',[]);return Object.keys(ONLP).filter(
 const onlAnd=()=>todayOrders().filter(o=>o.online&&!o.cancel&&(o.onlSt==='aceito'||o.onlSt==='preparo'));
 function onlSet(id,d){try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',id),{...d,dev:DEV,okAt:Date.now()}).catch(()=>{})}catch(e){}}
 let onlSeen=new Set(),onlRingAt=0,onlLastN=-1;
-function onlProc(){if(!ls.get('onl',false))return;const pend=onlPend(),pill=$('#onlPill');
+function onlProc(){if(!ls.get('onl',false))return;if(!onlBusy&&!onlWhy()&&onlPend().some(id=>!onlCan(ONLP[id])))return void onlAuto();const pend=onlPend(),pill=$('#onlPill');
  if(pill){pill.style.display='inline-flex';const k=onlAnd().length;pill.textContent=pend.length?`🛵 ${pend.length} pedido${pend.length>1?'s':''} novo${pend.length>1?'s':''}!`:`🛵 Site${k?' · '+k+' em andamento':''}`;pill.classList.toggle('alert',!!pend.length)}
  const fresh=pend.filter(id=>!onlSeen.has(id));fresh.forEach(id=>onlSeen.add(id));
- if(pend.length&&Date.now()-onlRingAt>3500){onlRingAt=Date.now();beep()}
+ if(onlRing()&&Date.now()-onlRingAt>3500){onlRingAt=Date.now();beep()}
  if(isDel()&&$('#lockScr').hidden){if(fresh.length||pend.length!==onlLastN)renderDel();onlLastN=pend.length;return}
  if(fresh.length&&location.hash.slice(1)in VIEWS&&$('#lockScr').hidden&&!document.querySelector('.ov.on'))onlList();
  else if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()}
 setInterval(onlProc,5000);
 // toca de novo a cada ~3,5 s enquanto tiver pedido novo esperando
-setInterval(()=>{if(ls.get('onl',false)&&onlPend().length&&Date.now()-onlRingAt>3500){onlRingAt=Date.now();beep()}},1000);
+setInterval(()=>{if(ls.get('onl',false)&&onlRing()&&Date.now()-onlRingAt>3500){onlRingAt=Date.now();beep()}},1000);
 function onlCard(d,body){return`<div class="box" style="margin-top:10px">${body}</div>`}
 function onlItems(items){return items.map(i=>`<div style="margin:2px 0"><b>${i.qty}x ${esc(i.nome)}</b>${[i.ch,...(i.gr||[]),(i.adds||[]).length?'+ '+gAdds(i.adds):'',(i.sem||[]).length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean).map(t=>`<br><small style="color:var(--mut)">${esc(t)}</small>`).join('')}</div>`).join('')}
 function onlBody(){const pend=onlPend(),and=onlAnd(),k=dlK(),hj=k===dkey(Date.now()),dia=ORD.filter(o=>o.online&&dkey(o.at)===k).sort((a,b)=>b.at-a.at),sai=dia.filter(o=>o.onlSt==='saiu');const t='and';
  return ` ${pend.length?`<h3 style="margin:12px 0 0;color:var(--bad)">Novos (${pend.length})</h3>`+pend.map(id=>{const d=ONLP[id];return onlCard(d,`<div class="tot" style="margin:0"><b style="font-size:18px">${esc(d.nome||'')}</b><span>${hm(d.at||Date.now())}</span></div>
-  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${endHtml(d.end)}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}
+  <p style="margin:2px 0 8px;color:var(--mut)">${esc(d.bairro||'')} · ${endHtml(d.end)}<br>${esc(d.tel||'')}</p>${onlItems(d.items||[])}${(()=>{const pz=[...new Set((d.items||[]).filter(i=>!onlOk(i)).map(i=>i.nome+(i.ch&&escOff(prod(i.pid),i.ch)?' ('+i.ch+')':'')))];return pz.length?`<p style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:rgba(192,38,27,.1);color:var(--bad);font-weight:800">⚠ Pausado ou só na loja: ${esc(pz.join(', '))}. Ligue para o cliente ou recuse.</p>`:''})()}${(()=>{const w=onlWhy(),c=onlCan(d),m=w==='desligado'?'':w?'Não aceitou sozinho: '+w+'.':c?'Não aceitou sozinho: '+c+'.':'';return m?`<p style="margin:8px 0 0;color:var(--mut);font-weight:700">🤖 ${esc(m)}</p>`:''})()}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(d.pag||'')}${d.pag==='Dinheiro'?(d.troco?' · troco p/ '+R(d.troco):' · sem troco'):''}</span><span class="money">${R(d.total||0)}</span></div>
   <div class="row"><button class="btn ghost" data-or="${esc(id)}" style="flex:none">Recusar</button><button class="btn gold" data-oa="${esc(id)}" style="flex:1;min-height:56px;font-size:18px">Aceitar e imprimir</button></div>`)}).join(''):''}
  <h3 style="margin:16px 0 0">Pedidos</h3>${dlBar()}
@@ -1731,6 +1731,8 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
    <select id="dlSom" style="width:auto;min-height:44px">${Object.entries(SONS).map(([k,l])=>`<option value="${k}" ${k===ls.get('dlSom','campainha')?'selected':''}>${l}</option>`).join('')}</select>
    <button class="btn alt" id="dlSomT" style="flex:none;min-height:44px">▶ Testar som</button>
    <small style="color:var(--mut);flex-basis:100%">Toca sem parar até aceitar o pedido. Deixe o volume do aparelho no máximo.</small></div>
+  <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><label style="display:flex;align-items:center;gap:10px;font-weight:800"><input type="checkbox" id="dlAuto" ${onlAutoOn()?'checked':''} style="width:26px;height:26px">🤖 Aceitar, imprimir e pôr em preparo sozinho</label><small style="color:var(--mut)">🔒 senha do gerente</small>
+   <small style="flex-basis:100%;color:${onlAutoOn()&&onlWhy()?'var(--bad)':'var(--mut)'}">${!onlAutoOn()?'Desligado: cada pedido toca e espera alguém aceitar.':onlWhy()?'⚠ Agora não está aceitando sozinho: '+onlWhy()+'. Os pedidos vão tocar para aceitar na mão.':'Ligado: com tudo certo no estoque e nada pausado, o pedido entra sozinho e já sai impresso. Se algo não bater, ele toca para aceitar na mão.'}</small></div>
   ${onlBody()}
   ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`;tmrTick()}
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
@@ -1755,21 +1757,42 @@ function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.te
  ${tel?`<h3 style="margin:16px 0 4px">Telefone</h3><div class="row"><a class="btn alt" href="tel:${esc(tel)}" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">📞 Ligar</a><a class="btn alt" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(o.tel)}</p>`:''}
  <h3 style="margin:16px 0 4px">Pedido</h3>${onlItems(o.items||[])}
  <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB');tmrTick()}
+async function onlAccept(id,auto){const d=ONLP[id];if(!d)return null;
+  const items=(d.items||[]).slice(0,40).map(it=>{const q=Math.max(1,Math.min(50,Math.round(+it.qty||1)));return{pid:String(it.pid||''),nome:String(it.nome||'Item').slice(0,60),preco:onlUnit(it),qty:q,loja:0,via:q,ch:String(it.ch||'').slice(0,60),gr:Array.isArray(it.gr)?it.gr.slice(0,6).map(x=>String(x).slice(0,160)):[],adds:(it.adds||[]).map(String).slice(0,30),sem:(it.sem||[]).map(String).slice(0,20),obs:String(it.obs||'').slice(0,140)}});
+  const b=(D.bairros||[]).find(x=>x.n===d.bairro),taxa=b?+b.t||0:0,sub=sum(items);
+  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(1),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
+   pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:auto?'Automático':who()||'Site',online:true,onlId:id,onlSt:auto?'preparo':'aceito',auto:auto?1:0};
+  const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
+  ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSet(id,{st:o.onlSt,n:o.n});
+  ev('venda',`${auto?'Aceito sozinho':'Aceitou'} o pedido do site #${pad(o.n)} · ${o.cli} · ${o.bairro} · ${o.pag} · ${itemsTxt(o.items)}`,o.total);
+  let pr=false;if(PR('d').ch||!auto&&await connectPrinter('d')){try{await printLines(ticketLines(o),+cfg.copies||1,'d');pr=true}catch(err){}}
+  toast(pr?`Pedido #${pad(o.n)} ${auto?'aceito sozinho, impresso e em preparo':'aceito e impresso'}`:`Pedido #${pad(o.n)} aceito, mas não imprimiu. Use “Reimprimir”.`);if(!pr)ev('falha',`O pedido do site #${pad(o.n)} não imprimiu`);
+  return o}
+/* ACEITE AUTOMÁTICO: se tudo estiver certo (nada pausado, estoque dá, bairro existe, impressora do delivery ligada),
+   o pedido do site é aceito, impresso e vai direto para "Em preparo", sem ninguém tocar. Se algo não bate, fica para aceitar na mão (e toca). */
+const onlAutoOn=()=>ls.get('dlAuto',true);
+function onlCan(d){if(!d||!Array.isArray(d.items)||!d.items.length)return 'pedido vazio';const need={};
+ for(const it of d.items){const p=prod(String(it.pid||''));if(!p||!onlOk(it))return 'pausado: '+(it.nome||'item')+(it.ch?' ('+it.ch+')':'');
+  const q=Math.max(1,Math.round(+it.qty||1));Object.entries(p.usa||{}).forEach(([k,u])=>need[k]=(need[k]||0)+u*q)}
+ for(const [k,q] of Object.entries(need)){const e=est(k);if(e&&e.qtd<q-1e-9)return 'falta no estoque: '+e.nome}
+ if(!(D.bairros||[]).some(x=>x.n===d.bairro))return 'bairro não cadastrado: '+(d.bairro||'?');return ''}
+const onlWhy=()=>!onlAutoOn()?'desligado':!PR('d').ch?'impressora do delivery desconectada':!CX&&!delMode()?'caixa fechado':'';
+const ONLNO={};let onlBusy=false;
+const onlRing=()=>onlPend().some(id=>onlWhy()||onlCan(ONLP[id]));
+async function onlClaim(id){const c=apps.loja,F=c&&c.F;if(!F)return false;const r=F.doc(c.db,'online',id);
+ if(!F.runTransaction){try{const s=await F.getDoc(r);return s.exists()&&s.data().st==='novo'}catch(e){return false}}
+ try{return await F.runTransaction(c.db,async t=>{const s=await t.get(r);if(!s.exists()||s.data().st!=='novo')return false;t.update(r,{st:'preparo',dev:DEV,okAt:Date.now()});return true})}catch(e){return false}}
+async function onlAuto(){if(onlBusy||!ls.get('onl',false)||onlWhy())return;onlBusy=true;let n=0;
+ try{for(const id of onlPend()){const d=ONLP[id];if(!d)continue;const why=onlCan(d);ONLNO[id]=why;if(why)continue;
+   if(!(await onlClaim(id))){if(ONLP[id]){const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id]}continue}
+   if(await onlAccept(id,true))n++}}finally{onlBusy=false}
+ if(n){beep();refresh()}onlProc()}
 const onlClick=async e=>{
  {const dh=e.target.closest('[data-dh]');if(dh){DLH=dh.dataset.dh;return onlList()}}
  {const od=e.target.closest('[data-od]');if(od&&!e.target.closest('button,a')){const o=ORD.find(x=>x.id===od.dataset.od);if(o)onlDet(o);return}}
  const a=e.target.closest('[data-oa]'),rj=e.target.closest('[data-or]'),nx=e.target.closest('[data-on]'),rp=e.target.closest('[data-orp]');
- if(a){const id=a.dataset.oa,d=ONLP[id];if(!d)return;if(!CX&&!delMode()){close('ovA');return openCaixa(true)}if(needFn())return;
-  a.disabled=true;a.textContent='Imprimindo…';
-  const items=(d.items||[]).slice(0,40).map(it=>{const q=Math.max(1,Math.min(50,Math.round(+it.qty||1)));return{pid:String(it.pid||''),nome:String(it.nome||'Item').slice(0,60),preco:onlUnit(it),qty:q,loja:0,via:q,ch:String(it.ch||'').slice(0,60),gr:Array.isArray(it.gr)?it.gr.slice(0,6).map(x=>String(x).slice(0,160)):[],adds:(it.adds||[]).map(String).slice(0,30),sem:(it.sem||[]).map(String).slice(0,20),obs:String(it.obs||'').slice(0,140)}});
-  const b=(D.bairros||[]).find(x=>x.n===d.bairro),taxa=b?+b.t||0:0,sub=sum(items);
-  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(1),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
-   pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:who()||'Site',online:true,onlId:id,onlSt:'aceito'};
-  const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
-  ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSet(id,{st:'aceito',n:o.n});
-  ev('venda',`Aceitou o pedido do site #${pad(o.n)} · ${o.cli} · ${o.bairro} · ${o.pag} · ${itemsTxt(o.items)}`,o.total);
-  let pr=false;if(PR('d').ch||await connectPrinter('d')){try{await printLines(ticketLines(o),+cfg.copies||1,'d');pr=true}catch(err){}}
-  toast(pr?`Pedido #${pad(o.n)} aceito e impresso`:`Pedido #${pad(o.n)} aceito, mas não imprimiu. Use “Reimprimir”.`);if(!pr)ev('falha',`O pedido do site #${pad(o.n)} não imprimiu`);
+ if(a){const id=a.dataset.oa;if(!ONLP[id])return;if(!CX&&!delMode()){close('ovA');return openCaixa(true)}if(needFn())return;
+  a.disabled=true;a.textContent='Imprimindo…';await onlAccept(id,false);
   refresh();onlProc();return onlList()}
  if(rj){const id=rj.dataset.or,d=ONLP[id];if(!d)return;ask(`Recusar o pedido de ${d.nome}? O cliente vai ver que a loja não pôde aceitar.`,'Recusar',()=>{
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];onlSet(id,{st:'recusado'});ev('online',`Recusou o pedido do site de ${d.nome} (${d.bairro}, ${R(d.total||0)})`);onlProc();onlList()},true)}
@@ -1781,6 +1804,7 @@ $('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]'
 $('#mA').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}});
 $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}
  if(e.target.id==='dlSom'){ls.set('dlSom',e.target.value);beep(e.target.value);return}
+ if(e.target.id==='dlAuto'){const v=e.target.checked;e.target.checked=!v;gerente(v?'Ligar o aceite automático do delivery':'Desligar o aceite automático do delivery',()=>{ls.set('dlAuto',v);ev('contador',`Aceite automático do delivery ${v?'ligado':'desligado'}`);toast(v?'Aceite automático ligado':'Aceite automático desligado');renderDel();onlProc()});return}
  if(e.target.id==='dlPrazo'||e.target.id==='dlAlerta'){const t=e.target,id=t.id,v=+t.value,old=id==='dlPrazo'?PRAZO():ALERTA();t.value=old;
   gerente(id==='dlPrazo'?`Mudar o prazo do contador para ${v} min`:`Mudar o aviso vermelho para ${v} min`,()=>{ls.set(id,v);const el=$('#'+id);if(el)el.value=v;tmrTick();ev('contador',`Contador: ${id==='dlPrazo'?'prazo':'aviso vermelho'} de ${old} para ${v} min`);toast('Contador ajustado')})}});
 $('#dlPg').addEventListener('click',e=>{
