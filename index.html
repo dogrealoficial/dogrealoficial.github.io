@@ -2086,9 +2086,9 @@ const motoMode=()=>ls.get('modo','')==='moto';
 let MB=ls.get('mb',null),mbUn=null,MBD={};
 const MOTOS=()=>FUNCS.filter(f=>f.moto);
 function mbStop(){if(mbUn){mbUn();mbUn=null}MBD={}}
-function mbStart(){if(mbUn||!MB||!clU||!apps.loja)return;const c=apps.loja;
+let mbAsk=null;function mbStart(){if(mbUn||!MB||!clU||!apps.loja)return;const c=apps.loja;
  mbUn=c.F.onSnapshot(c.F.query(c.F.collection(c.db,'online'),c.F.where('okAt','>=',Date.now()-16*3600000)),snap=>{MBD={};
-  snap.docs.forEach(d=>{const x=d.data();if((+x.at||0)>=ZERO)MBD[d.id]=x});if(location.hash==='#motoboy')motoView()},()=>{mbUn=null;setTimeout(mbStart,30000)})}
+  snap.docs.forEach(d=>{const x=d.data();if((+x.at||0)>=ZERO)MBD[d.id]=x});if(mbAsk&&MBD[mbAsk]&&MBD[mbAsk].st!=='aceito'&&MBD[mbAsk].st!=='preparo'&&$('#ovB').classList.contains('on')&&$('#askOk')&&$('#askOk').textContent==='Saiu para entrega'){const x=MBD[mbAsk];mbAsk=null;close('ovB');toast(`O pedido ${x.n?'#'+pad(x.n)+' ':''}de ${x.nome} já foi pego${String(x.dev||'').startsWith('mb:')&&x.dev!=='mb:'+(MB&&MB.nome)?' por '+x.dev.slice(3):''}.`)}if(location.hash==='#motoboy')motoView()},()=>{mbUn=null;setTimeout(mbStart,30000)})}
 setInterval(()=>{if(mbUn){mbStop();mbStart()}},6*3600000);
 function mbRotas(x){const u=endMap(x.end),q=u?u.split('q=')[1]:'',addr=[endTxt(x.end),x.bairro].filter(Boolean).join(', ');
  return{gm:'https://www.google.com/maps/dir/?api=1&destination='+(q||encodeURIComponent(addr))+'&travelmode=driving',wz:q?'https://waze.com/ul?ll='+q+'&navigate=yes':'https://waze.com/ul?q='+encodeURIComponent(addr)+'&navigate=yes'}}
@@ -2125,10 +2125,14 @@ $('#mbPg').addEventListener('click',e=>{
  const f=e.target.closest('[data-mbf]');if(f){const m=MOTOS().find(x=>x.id===f.dataset.mbf);if(!m)return;
   return pinPad(m.nome,'Digite a sua senha',4,pin=>{if(pin===String(m.pin)){const fin=()=>{MB={id:m.id,nome:m.nome};ls.set('mb',MB);CL.nome=('Motoboy · '+m.nome).slice(0,40);ls.set('cl',CL);syncLoja();$('#mF').onclick=null;close('ovF');ev('login',`${m.nome} (motoboy) entrou no celular de entregas`,null,m.nome);toast('Olá, '+m.nome);motoView()};if(!m.pv){pinNovo(m,fin);return true}fin();return true}
    toast('Senha errada');ev('pinErrado',`Senha errada ao tentar entrar como ${m.nome} (motoboy)`,null,m.nome)})}
- const s=e.target.closest('[data-mbs]');if(s){const x=MBD[s.dataset.mbs];if(!x||!MB)return;
-  ask(`Saiu com o pedido ${x.n?'#'+pad(x.n)+' de ':'de '}${x.nome}?`,'Saiu para entrega',async()=>{
-   try{const c=apps.loja;MBD[s.dataset.mbs]={...x,st:'saiu',dev:'mb:'+MB.nome,okAt:Date.now()};motoView();
-    await c.F.updateDoc(c.F.doc(c.db,'online',s.dataset.mbs),{st:'saiu',dev:'mb:'+MB.nome,okAt:Date.now()});
+ const s=e.target.closest('[data-mbs]');if(s){const x=MBD[s.dataset.mbs];if(!x||!MB)return;mbAsk=s.dataset.mbs;
+  ask(`Saiu com o pedido ${x.n?'#'+pad(x.n)+' de ':'de '}${x.nome}?`,'Saiu para entrega',async()=>{mbAsk=null;
+   try{const c=apps.loja,F=c.F,r=F.doc(c.db,'online',s.dataset.mbs),eu='mb:'+MB.nome,t0=Date.now();
+    // trava: só um motoboy pega o pedido (se dois tocarem juntos, o segundo é avisado)
+    const quem=await F.runTransaction(c.db,async t=>{const d=await t.get(r);if(!d.exists())return'?';const v=d.data();
+     if(v.st==='aceito'||v.st==='preparo'){t.update(r,{st:'saiu',dev:eu,okAt:t0});return''}return v.st==='saiu'&&v.dev===eu?'':String(v.dev||'').startsWith('mb:')?v.dev.slice(3):'a loja'});
+    if(quem){toast(`Esse pedido já foi pego por ${quem}. Escolha outro.`);motoView();return}
+    MBD[s.dataset.mbs]={...x,st:'saiu',dev:eu,okAt:t0};motoView();
     ev('online',`${MB.nome} saiu para entregar o pedido ${x.n?'#'+pad(x.n):''} (${x.nome}, ${x.bairro||''})`,null,MB.nome);toast('Boa entrega! 🛵')}
    catch(err){toast('Não salvou. Confira a internet e tente de novo.');MBD[s.dataset.mbs]=x;motoView()}})}});
 $('#mbPg').addEventListener('click',e=>{const s=e.target.closest('[data-mbe]');if(!s)return;const x=MBD[s.dataset.mbe];if(!x||!MB)return;
