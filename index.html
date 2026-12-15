@@ -283,7 +283,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ostep i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:var(--line);color:var(--mut)}
 .ostep b{display:block;font-size:17px}.ostep small{display:block}
 .ostep.ok{color:var(--ink)}.ostep.ok i{background:#1f9d55;color:#fff}
-.ostep.now{color:var(--ink);background:var(--soft)}.ostep.now i{background:var(--wine);color:#fff}
+.ostep.now{color:var(--ink);background:rgba(31,157,85,.12)}.ostep.now i{background:#1f9d55;color:#fff;box-shadow:0 0 0 4px rgba(31,157,85,.25)}.ostep.now b{color:#1f7a45}
 .pill.alert{background:#fec919!important;color:#3a0000!important;animation:pul 1s infinite}
 @keyframes pul{50%{transform:scale(1.06)}}
 .qbig{display:flex;flex-direction:row-reverse;align-items:center;gap:6px;flex:none;margin:5px 0}
@@ -1687,7 +1687,7 @@ $('#baAdd').onclick=()=>{const n=$('#baN').value.trim(),t=num($('#baT').value);i
 $('#baList').addEventListener('click',e=>{const d=e.target.closest('[data-bdel]');if(!d)return;const b=D.bairros[+d.dataset.bdel];ask(`Tirar o bairro ${b.n}?`,'Tirar',()=>{D.bairros.splice(+d.dataset.bdel,1);sv.menu();renderBa()},true)});
 function renderOnlBox(){const b=$('#onlBox');if(!b)return;const on=ls.get('onl',false);
  b.innerHTML=!CL.on?'<p style="margin:0">Primeiro conecte este aparelho ao <b>Painel do dono</b> (logo abaixo). Os pedidos do site chegam pela internet.</p>':`
- <p style="margin-top:0">Quando o cliente faz o pedido pelo link, este aparelho <b>toca</b> e mostra o pedido. Vocês tocam em <b>Aceitar</b> (imprime na cozinha), depois <b>Mover para preparo</b> e <b>Saiu para entrega</b>. O cliente acompanha cada etapa. Deixe ligado em <b>um aparelho só</b>: o iPad do balcão, aberto no <b>Bluefy</b>, com a impressora conectada e a tela ligada.</p>
+ <p style="margin-top:0">Quando o cliente faz o pedido pelo link, este aparelho <b>toca</b> e mostra o pedido. Se nada estiver pausado e o estoque der, o pedido é <b>aceito, impresso e vai para preparo sozinho</b>. “Saiu para entrega” e “Finalizar” são feitos <b>só pelo motoboy</b>, no celular dele. O cliente acompanha cada etapa. Deixe ligado em <b>um aparelho só</b>: o iPad do balcão, aberto no <b>Bluefy</b>, com a impressora conectada e a tela ligada.</p>
  <div class="tot"><span>Este aparelho recebe os pedidos do site</span><b class="${on?'up':'down'}">${on?'Ligado':'Desligado'}</b></div>
  <button class="btn ${on?'ghost':'gold'}" id="onlTg" style="width:100%;margin-top:8px;min-height:52px">${on?'Desligar neste aparelho':'Ligar neste aparelho'}</button>
  <p style="margin:12px 0 4px">Link para a bio do Instagram:</p><div class="row" style="margin-top:0"><input value="${esc(onlLink())}" readonly style="flex:1"><button class="btn alt" id="onlCp" style="flex:none">Copiar</button></div>
@@ -1740,7 +1740,7 @@ function onlBody(){const pend=onlPend(),and=onlAnd(),k=dlK(),hj=k===dkey(Date.no
  ${t!=='and'?'':!hj?dlList(dia,'Nenhum pedido do site'):and.length?`<div class="notas">${and.map(o=>{const n=(o.items||[]).reduce((t,i)=>t+(+i.qty||0),0);return`<div class="nota" data-od="${esc(o.id)}" role="button" tabindex="0">
   <div class="nh"><b>#${pad(o.n)}</b><span class="badge ${o.onlSt==='preparo'?'low':''}">${ONLST[o.onlSt]}</span></div>
   <div class="nb">${tmrHTML(o,1)}<div class="ni"><b>${esc(o.cli||'')}</b><small>${esc(o.bairro||'')}</small><small>${n} ite${n===1?'m':'ns'} · ${R(o.total)}</small><small>${esc(o.pag||'')}</small></div></div>
-  <button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="width:100%;min-height:50px;font-size:16px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`}).join('')}</div><p class="hint" style="margin:6px 0 0">Toque na nota para ver tudo: endereço, mapa, itens e telefone.</p>`:'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}${t==='and'&&hj&&dia.length?`<h3 style="margin:18px 0 0">Todos os pedidos de hoje</h3>`+dlList(dia,''):''}
+  ${o.np?`<button class="btn red" data-orp="${esc(o.id)}" style="width:100%;min-height:46px;font-size:15px">🖨 Não imprimiu · Imprimir</button>`:''}${o.onlSt==='aceito'?`<button class="btn alt" data-on="${esc(o.id)}" style="width:100%;min-height:50px;font-size:16px">Mover para preparo</button>`:o.onlSt==='saiu'?`<p style="margin:6px 0 0;font-weight:800;text-align:center">🛵 Com ${esc(o.moto||'o motoboy')}</p>`:`<p style="margin:6px 0 0;color:var(--mut);font-weight:700;text-align:center">Aguardando o motoboy</p>`}</div>`}).join('')}</div><p class="hint" style="margin:6px 0 0">Toque na nota para ver tudo: endereço, mapa, itens e telefone.</p>`:'<p style="color:var(--mut);margin:6px 0 0">Nenhum pedido em andamento.</p>'}${t==='and'&&hj&&dia.length?`<h3 style="margin:18px 0 0">Todos os pedidos de hoje</h3>`+dlList(dia,''):''}
 `;}
 const isDel=()=>location.hash==='#delivery';
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
@@ -1803,7 +1803,7 @@ setInterval(tmrTick,1000);
 // detalhes do pedido do site: endereço, mapinha, telefone (também depois que saiu para entrega)
 function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.tel||'').replace(/\D/g,'');
  $('#mB').innerHTML=`<div class="top"><h2>#${pad(o.n)} · ${esc(o.cli||'')}</h2>${X}</div>
- <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>${o.onlSt==='aceito'||o.onlSt==='preparo'?tmrHTML(o)+`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button><button class="btn ${o.onlSt==='aceito'?'alt':'gold'}" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">${o.onlSt==='aceito'?'Mover para preparo':'Saiu para entrega'}</button></div>`:`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button>${o.onlSt==='saiu'?`<button class="btn" data-oe="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px;background:#1f9d55;border-color:#1f9d55;color:#fff">✅ Finalizar entrega</button>`:''}</div>${o.onlSt==='entregue'?`<p style="margin:8px 0 0"><span class="entg">✅ Entregue${o.entAt?' às '+hm(o.entAt):''}${o.moto?' por '+esc(o.moto):''}</span></p>`:''}`}
+ <p style="margin:4px 0 0;color:var(--mut)">${hm(o.at)} · ${ONLST[o.onlSt]||''}</p>${o.onlSt==='aceito'||o.onlSt==='preparo'?tmrHTML(o)+`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button>${o.onlSt==='aceito'?`<button class="btn alt" data-on="${esc(o.id)}" style="flex:1;min-height:54px;font-size:17px">Mover para preparo</button>`:''}</div><p style="margin:8px 0 0;color:var(--mut)">“Saiu para entrega” e “Finalizar” são feitos pelo motoboy, no celular dele.</p>`:`<div class="row" style="margin-top:6px"><button class="btn ghost" data-orp="${esc(o.id)}" style="flex:none">Reimprimir</button></div>${o.onlSt==='saiu'?`<p style="margin:8px 0 0;font-weight:800">🛵 Saiu${o.saiuAt?' às '+hm(o.saiuAt):''} com ${esc(o.moto||'o motoboy')}. Quem finaliza é o motoboy.</p>`:''}${o.onlSt==='entregue'?`<p style="margin:8px 0 0"><span class="entg">✅ Entregue${o.entAt?' às '+hm(o.entAt):''}${o.moto?' por '+esc(o.moto):''}</span></p>`:''}`}
  <h3 style="margin:14px 0 4px">Endereço</h3><p style="margin:0;font-size:18px">${esc(endTxt(o.end)||'(só a localização)')}${o.bairro?'<br><b>'+esc(o.bairro)+'</b>':''}</p>
  ${q?locMap(q).replace('id="locMap"','')+`<p style="margin:12px 0 6px;font-weight:700">Abrir a rota no:</p><div class="row" style="margin:0"><a class="btn gold" href="https://www.google.com/maps/dir/?api=1&destination=${esc(q)}&travelmode=driving" target="_blank" rel="noopener" style="flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none">🗺️ Google Maps</a><a class="btn" href="https://waze.com/ul?ll=${esc(q)}&navigate=yes" target="_blank" rel="noopener" style="flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;background:#33ccff;color:#06283d;border-color:#33ccff">🚗 Waze</a></div>`:'<p style="margin:8px 0 0;color:var(--mut)">O cliente não mandou a localização.</p>'}
  ${tel?`<h3 style="margin:16px 0 4px">Telefone</h3><div class="row"><a class="btn alt" href="tel:${esc(tel)}" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">📞 Ligar</a><a class="btn alt" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(o.tel)}</p>`:''}
@@ -1813,12 +1813,12 @@ async function onlAccept(id,auto){const d=ONLP[id];if(!d)return null;
   const items=(d.items||[]).slice(0,40).map(it=>{const q=Math.max(1,Math.min(50,Math.round(+it.qty||1)));return{pid:String(it.pid||''),nome:String(it.nome||'Item').slice(0,60),preco:onlUnit(it),qty:q,loja:0,via:q,ch:String(it.ch||'').slice(0,60),gr:Array.isArray(it.gr)?it.gr.slice(0,6).map(x=>String(x).slice(0,160)):[],adds:(it.adds||[]).map(String).slice(0,30),sem:(it.sem||[]).map(String).slice(0,20),obs:String(it.obs||'').slice(0,140)}});
   const b=(D.bairros||[]).find(x=>x.n===d.bairro),taxa=b?+b.t||0:0,sub=sum(items);
   const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(1),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
-   pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:auto?'Automático':who()||'Site',online:true,onlId:id,onlSt:auto?'preparo':'aceito',auto:auto?1:0};
+   pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:auto?'Automático':who()||'Site',online:true,onlId:id,onlSt:'preparo',auto:auto?1:0};
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
   ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSet(id,{st:o.onlSt,n:o.n});
   ev('venda',`${auto?'Aceito sozinho':'Aceitou'} o pedido do site #${pad(o.n)} · ${o.cli} · ${o.bairro} · ${o.pag} · ${itemsTxt(o.items)}`,o.total);
   let pr=false;if(PR('d').ch||!auto&&await connectPrinter('d')){try{await printLines(ticketLines(o),+cfg.copies||1,'d');pr=true}catch(err){}}
-  toast(pr?`Pedido #${pad(o.n)} ${auto?'aceito sozinho, impresso e em preparo':'aceito e impresso'}`:`Pedido #${pad(o.n)} aceito, mas não imprimiu. Use “Reimprimir”.`);if(!pr)ev('falha',`O pedido do site #${pad(o.n)} não imprimiu`);
+  if(!pr){o.np=1;sv.ord()}toast(pr?`Pedido #${pad(o.n)} ${auto?'aceito sozinho, impresso e em preparo':'aceito, impresso e em preparo'}`:`Pedido #${pad(o.n)} aceito e em preparo, mas NÃO imprimiu: conecte a impressora do delivery`);if(!pr)ev('falha',`O pedido do site #${pad(o.n)} não imprimiu`);
   return o}
 /* ACEITE AUTOMÁTICO: se tudo estiver certo (nada pausado, estoque dá, bairro existe, impressora do delivery ligada),
    o pedido do site é aceito, impresso e vai direto para "Em preparo", sem ninguém tocar. Se algo não bate, fica para aceitar na mão (e toca). */
@@ -1828,8 +1828,10 @@ function onlCan(d){if(!d||!Array.isArray(d.items)||!d.items.length)return 'pedid
   const q=Math.max(1,Math.round(+it.qty||1));Object.entries(p.usa||{}).forEach(([k,u])=>need[k]=(need[k]||0)+u*q)}
  for(const [k,q] of Object.entries(need)){const e=est(k);if(e&&e.qtd<q-1e-9)return 'falta no estoque: '+e.nome}
  if(!(D.bairros||[]).some(x=>x.n===d.bairro))return 'bairro não cadastrado: '+(d.bairro||'?');return ''}
-const onlWhy=()=>!onlAutoOn()?'desligado':!PR('d').ch?'impressora do delivery desconectada':!CX&&!delMode()?'caixa fechado':'';
-const ONLNO={};let onlBusy=false;
+const onlWhy=()=>!onlAutoOn()?'desligado':'';
+const ONLNO={};let onlBusy=false,npBusy=false;
+setInterval(async()=>{if(npBusy||!PR('d').ch)return;const L=ORD.filter(o=>o.online&&o.np&&!o.cancel&&Date.now()-o.at<6*3600000);if(!L.length)return;npBusy=true;
+ try{for(const o of L){try{await printLines(ticketLines(o),+cfg.copies||1,'d');delete o.np;sv.ord();toast(`Pedido #${pad(o.n)} impresso`)}catch(e){break}}}finally{npBusy=false}if(isDel())renderDel()},4000);
 const onlRing=()=>onlPend().some(id=>onlWhy()||onlCan(ONLP[id]));
 async function onlClaim(id){const c=apps.loja,F=c&&c.F;if(!F)return false;const r=F.doc(c.db,'online',id);
  if(!F.runTransaction){try{const s=await F.getDoc(r);return s.exists()&&s.data().st==='novo'}catch(e){return false}}
@@ -1848,9 +1850,9 @@ const onlClick=async e=>{
   refresh();onlProc();return onlList()}
  if(rj){const id=rj.dataset.or,d=ONLP[id];if(!d)return;ask(`Recusar o pedido de ${d.nome}? O cliente vai ver que a loja não pôde aceitar.`,'Recusar',()=>{
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];onlSet(id,{st:'recusado'});ev('online',`Recusou o pedido do site de ${d.nome} (${d.bairro}, ${R(d.total||0)})`);onlProc();onlList()},true)}
- if(nx){const o=ORD.find(x=>x.id===nx.dataset.on);if(!o)return;o.onlSt=o.onlSt==='aceito'?'preparo':'saiu';if(o.onlSt==='saiu')o.saiuAt=Date.now();sv.ord();syncOrder(o);onlSet(o.onlId,{st:o.onlSt});
+ if(nx){const o=ORD.find(x=>x.id===nx.dataset.on);if(!o||o.onlSt!=='aceito')return;o.onlSt='preparo';sv.ord();syncOrder(o);onlSet(o.onlId,{st:o.onlSt});
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}): ${ONLST[o.onlSt]}`);toast(`#${pad(o.n)}: ${ONLST[o.onlSt]}`);onlProc();onlList()}
- if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!PR('d').ch&&!(await connectPrinter('d')))return;try{await printLines(ticketLines(o),1,'d');toast('Reimpresso na impressora do delivery')}catch(err){toast('Falha ao imprimir')}}};
+ if(rp){const o=ORD.find(x=>x.id===rp.dataset.orp);if(!o)return;if(!PR('d').ch&&!(await connectPrinter('d')))return;try{await printLines(ticketLines(o),1,'d');if(o.np){delete o.np;sv.ord()}toast('Impresso na impressora do delivery');onlList()}catch(err){toast('Falha ao imprimir')}}};
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
 $('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}
  const fe=e.target.closest('[data-oe]');if(fe){const o=ORD.find(x=>x.id===fe.dataset.oe);if(!o)return;close('ovB');o.onlSt='entregue';o.entAt=Date.now();sv.ord();syncOrder(o);
