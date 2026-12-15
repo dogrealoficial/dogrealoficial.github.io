@@ -1224,7 +1224,7 @@ function renderRel(){
 $('#rpPg').addEventListener('change',e=>{if(/^rp[AB]$/.test(e.target.id)){const r=perRead('rp');if(r){rp.ref=r;renderRel()}}
  if(e.target.id==='mbDia'){const v=Math.max(0,num(e.target.value)),old=+D.mbDia||0;D.mbDia=v;sv.menu();ev('cardapio',`Diária do motoboy: de ${R(old)} para ${R(v)}`);toast('Diária salva: '+R(v));renderRel()}});
 /* ACERTO DOS MOTOBOYS: quantas entregas cada um fez, por valor de taxa, + diária */
-function mbAcerto(dl,g){const M={};(dl||[]).forEach(o=>{if(!o.moto||o.cancel||o.at<g.a||o.at>=g.b)return;
+function mbAcerto(dl,g){const M={};(dl||[]).forEach(o=>{if(!o.moto||String(o.moto).startsWith('Loja')||o.cancel||o.at<g.a||o.at>=g.b)return;
   const m=M[o.moto]||(M[o.moto]={n:0,tx:0,por:{},dias:new Set(),l:[]});m.n++;m.tx+=o.taxa;m.por[o.taxa]=(m.por[o.taxa]||0)+1;m.dias.add(dkey(o.at));m.l.push(o)});
  Object.values(M).forEach(m=>{m.tx=Math.round(m.tx*100)/100;m.l.sort((a,b)=>a.at-b.at)});return M}
 const mbPaga=(k,m)=>{const sem=k.startsWith('Loja'),di=sem?0:m.dias.size*(+D.mbDia||0);return{sem,di,tot:Math.round((m.tx+di)*100)/100}};
