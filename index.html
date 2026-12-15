@@ -1717,6 +1717,11 @@ const onlUnit=it=>{const p=prod(it.pid);if(!p)return Math.max(0,+it.preco||0);co
 const ONLST={novo:'Novo',aceito:'Aceito',preparo:'Em preparo',saiu:'Saiu para entrega',entregue:'Entregue ✅',recusado:'Recusado',cancelado:'Cancelado'};
 const onlPend=()=>{const d=ls.get('onlDone',[]);return Object.keys(ONLP).filter(id=>!d.includes(id)&&(ONLP[id].at||0)>=ZERO).sort((a,b)=>(ONLP[a].at||0)-(ONLP[b].at||0))};
 const onlAnd=()=>todayOrders().filter(o=>o.online&&!o.cancel&&(o.onlSt==='aceito'||o.onlSt==='preparo'));
+/* nunca volta a etapa para trás (ex.: o motoboy já marcou "saiu" e a loja grava "preparo" atrasado) */
+async function onlSetSafe(id,d){try{const c=apps.loja,F=c.F,r=F.doc(c.db,'online',id);
+ if(!F.runTransaction)return onlSet(id,d);
+ await F.runTransaction(c.db,async t=>{const x=await t.get(r);if(!x.exists())return;const cur=x.data().st,ia=OSTEP.indexOf(cur),ib=OSTEP.indexOf(d.st);d={st:d.st,n:d.n};
+  if(OFIM.includes(cur)||ia>ib){t.update(r,{n:d.n});return}t.update(r,{...d,dev:DEV,okAt:Date.now()})})}catch(e){const k=(d._k||0)+1;if(k<40)setTimeout(()=>onlSetSafe(id,{...d,_k:k}),15000)}}
 function onlSet(id,d){try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',id),{...d,dev:DEV,okAt:Date.now()}).catch(()=>{})}catch(e){}}
 let onlSeen=new Set(),onlRingAt=0,onlLastN=-1;
 function onlProc(){if(!ls.get('onl',false))return;if(!onlBusy&&!onlWhy()&&onlPend().some(id=>!onlCan(ONLP[id])))return void onlAuto();const pend=onlPend(),pill=$('#onlPill');
@@ -1815,7 +1820,7 @@ async function onlAccept(id,auto){const d=ONLP[id];if(!d)return null;
   const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(1),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
    pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:auto?'Automático':who()||'Site',online:true,onlId:id,onlSt:'preparo',auto:auto?1:0};
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
-  ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSet(id,{st:o.onlSt,n:o.n});
+  ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSetSafe(id,{st:o.onlSt,n:o.n});
   ev('venda',`${auto?'Aceito sozinho':'Aceitou'} o pedido do site #${pad(o.n)} · ${o.cli} · ${o.bairro} · ${o.pag} · ${itemsTxt(o.items)}`,o.total);
   let pr=false;if(PR('d').ch||!auto&&await connectPrinter('d')){try{await printLines(ticketLines(o),+cfg.copies||1,'d');pr=true}catch(err){}}
   if(!pr){o.np=1;sv.ord()}toast(pr?`Pedido #${pad(o.n)} ${auto?'aceito sozinho, impresso e em preparo':'aceito, impresso e em preparo'}`:`Pedido #${pad(o.n)} aceito e em preparo, mas NÃO imprimiu: conecte a impressora do delivery`);if(!pr)ev('falha',`O pedido do site #${pad(o.n)} não imprimiu`);
