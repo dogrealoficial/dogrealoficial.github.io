@@ -1067,7 +1067,7 @@ async function dcxLoad(){try{const c=apps.loja;const d=(await c.F.getDoc(c.F.doc
 const dcxIni=()=>Math.max(DCX.last||0,ZERO);
 function dcxRes(l,a,b){const os=l.filter(o=>!o.cancel&&o.at>=a&&o.at<b),pay={Pix:0,'Cartão':0,Dinheiro:0};os.forEach(o=>pay[o.pag]=(pay[o.pag]||0)+o.total);
  const M=mbAcerto(os,{a,b});const r2=v=>Math.round(v*100)/100,mbs=Object.entries(M).map(([k,m])=>{const tot=mbPaga(k,m).tot,din=r2(m.l.filter(o=>o.pag==='Dinheiro').reduce((t,o)=>t+o.total,0));return{k,n:m.n,tx:m.tx,tot,din,sal:r2(din-tot)}});
- return{n:os.length,total:r2(os.reduce((t,o)=>t+o.total,0)),pay,taxa:r2(os.reduce((t,o)=>t+(+o.taxa||0),0)),mbs,mb:r2(mbs.reduce((t,m)=>t+m.tot,0)),canc:l.filter(o=>o.cancel&&o.at>=a&&o.at<b).length,and:os.filter(o=>o.st==='preparo'||o.st==='aceito'||o.st==='saiu').length}}
+ return{n:os.length,total:r2(os.reduce((t,o)=>t+o.total,0)),pay,taxa:r2(os.reduce((t,o)=>t+(+o.taxa||0),0)),mbs,mb:r2(mbs.reduce((t,m)=>t+m.tot,0)),canc:l.filter(o=>o.cancel&&o.at>=a&&o.at<b).length,andL:os.filter(o=>o.st==='preparo'||o.st==='aceito'||o.st==='saiu').map(o=>({id:o.id,n:o.n,nome:o.nome,st:o.st,at:o.at,moto:o.moto})),get and(){return this.andL.length}}}
 const salT=m=>m.din==null?'':Math.abs(m.sal)<.01?'nada a acertar':m.sal>0?m.k.split(' ')[0]+' devolve '+R(m.sal):'loja paga '+R(-m.sal);
 const dch=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hm(t);
 function renderDcx(el,tabs){el.innerHTML=tabs+'<p style="color:var(--mut)">Carregando o caixa do delivery…</p>';
@@ -1079,7 +1079,7 @@ function renderDcx(el,tabs){el.innerHTML=tabs+'<p style="color:var(--mut)">Carre
   <div class="kpi"><span>Pix</span><b class="money">${R(r.pay.Pix)}</b></div><div class="kpi"><span>Cartão</span><b class="money">${R(r.pay['Cartão'])}</b></div>
   <div class="kpi"><span>Taxas de entrega</span><b class="money">${R(r.taxa)}</b><small style="color:var(--mut)">já dentro do vendido</small></div></div>
   ${r.mbs.length?`<div class="box" style="margin-top:12px"><b>🛵 A pagar aos motoboys</b>${r.mbs.map(m=>`<div class="tot"><span>${esc(m.k)} · ${m.n} entrega${m.n===1?'':'s'}</span><span class="money">${R(m.tot)}</span></div><div style="font-size:14px;color:var(--mut);margin:-4px 0 6px">dinheiro com ele ${R(m.din)} → <b style="color:var(--ink)">${salT(m)}</b></div>`).join('')}<div class="tot"><b>Total</b><b class="money">${R(r.mb)}</b></div><small style="color:var(--mut)">taxas + diária. O acerto de cada motoboy é feito ao fechar o caixa do delivery.</small></div>`:''}
-  ${r.and?`<p class="hint" style="margin-top:10px">⚠ ${r.and} pedido${r.and>1?'s':''} ainda em andamento. Eles entram neste fechamento.</p>`:''}
+  ${r.and?`<div class="hint" style="margin-top:10px">⚠ <b>${r.and} pedido${r.and>1?'s':''} ainda não ${r.and>1?'foram finalizados':'foi finalizado'} pelo motoboy</b> (ele entra neste fechamento do mesmo jeito):${r.andL.map(o=>`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px"><span>#${pad(o.n)} · ${esc(o.nome.split(' ')[0])} · ${dch(o.at)} · <b>${ONLST[o.st]||o.st}</b>${o.moto?' · '+esc(o.moto):''}</span><button class="btn ghost" data-dcxok="${esc(o.id)}" style="min-height:36px;padding:4px 12px">✅ Já foi entregue</button></div>`).join('')}<small style="display:block;margin-top:6px;color:var(--mut)">Normalmente quem finaliza é o motoboy, no app dele. Se ele esqueceu, toque em “Já foi entregue”.</small></div>`:''}
   <button class="btn red" id="dcxClose" style="width:100%;margin-top:12px;min-height:56px;font-size:18px">Fechar caixa do delivery</button>
   <h2>Fechamentos anteriores do delivery</h2>${hist?`<div class="box" style="overflow-x:auto"><table><thead><tr><th>Período</th><th class="n">Pedidos</th><th class="n">Vendas</th><th class="n">Dinheiro</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>`:'<p class="empty">Nenhum fechamento do delivery ainda.</p>'}`;
   el.dataset.dcx=JSON.stringify({a,r})})().catch(()=>{el.innerHTML=tabs+'<div class="box" style="margin-top:12px"><p style="margin:0">Não deu para carregar o caixa do delivery. Precisa de <b>internet</b> e do aparelho ligado ao painel.</p></div>'})}
@@ -1088,6 +1088,7 @@ function dcxLines(h){const ln='-'.repeat(W());return['@C@BDOG REAL','@C@BFECHAME
 async function dcxPrint(h){const k=PR('d').ch?'d':'';if(!PR(k).ch&&!(await connectPrinter(k)))return;try{await printLines(dcxLines(h),1,k);toast('Impresso')}catch(e){toast('Falha ao imprimir')}}
 document.addEventListener('click',e=>{const host=e.target.closest('#cxPg,#mA');if(!host)return;
  const v=e.target.closest('[data-dcxv]');if(v){const h=DCX.hist[+v.dataset.dcxv];if(h)showPaper(dcxLines(h),'Fechamento do delivery');return}
+ const ok=e.target.closest('[data-dcxok]');if(ok){const id=ok.dataset.dcxok;ask('Marcar este pedido como entregue?','Já foi entregue',async()=>{ok.disabled=true;await onlSetSafe(id,{st:'entregue'});for(const k in DLC)delete DLC[k];toast('Pedido marcado como entregue');if(host.id==='cxPg')renderCaixa();else dcxModal()});return}
  const pp=e.target.closest('[data-dcxp]');if(pp){const h=DCX.hist[+pp.dataset.dcxp];if(h)dcxPrint(h);return}
  if(e.target.id!=='dcxClose')return;let st;try{st=JSON.parse(host.dataset.dcx||'')}catch(err){return}const r=st.r;
  $('#mB').innerHTML=`<div class="top"><h2>Fechar caixa do delivery</h2>${X}</div>
@@ -1261,7 +1262,7 @@ async function dlFetch(a,b){const k=a+'_'+b,c=DLC[k];if(c&&(c.ok||Date.now()-c.t
  const ap=apps.loja;if(!CL.on||!ap)throw new Error('sem painel');
  const snap=await ap.F.getDocs(ap.F.query(ap.F.collection(ap.db,'online'),ap.F.where('at','>=',a),ap.F.where('at','<',b)));
  const l=[];snap.docs.forEach(d=>{const x=d.data();if(!x||x.st==='novo'||(+x.at||0)<ZERO)return;
-  l.push({at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',st:x.st||'',nome:String(x.nome||''),moto:x.st==='saiu'||x.st==='entregue'?(String(x.dev||'').startsWith('mb:')?String(x.dev).slice(3,43):'Loja (sem motoboy)'):'',saiuAt:x.st==='saiu'||x.st==='entregue'?+x.okAt||0:0,
+  l.push({id:d.id,at:+x.at||0,n:x.n,total:+x.total||0,taxa:+x.taxa||0,pag:x.pag||'?',tipo:'Entrega',bairro:x.bairro||'',cancel:x.st==='recusado'||x.st==='cancelado',st:x.st||'',nome:String(x.nome||''),moto:x.st==='saiu'||x.st==='entregue'?(String(x.dev||'').startsWith('mb:')?String(x.dev).slice(3,43):'Loja (sem motoboy)'):'',saiuAt:x.st==='saiu'||x.st==='entregue'?+x.okAt||0:0,
    items:(x.items||[]).map(i=>({nome:String(i.nome||'Item'),qty:+i.qty||1,preco:+i.preco||0,adds:Array.isArray(i.adds)?i.adds:[]}))})});
  DLC[k]={l,t:Date.now(),ok:b<Date.now()-864e5,at:1};return l}
 function renderRel(){
@@ -1798,8 +1799,8 @@ const onlAnd=()=>todayOrders().filter(o=>o.online&&!o.cancel&&(o.onlSt==='aceito
 /* nunca volta a etapa para trás (ex.: o motoboy já marcou "saiu" e a loja grava "preparo" atrasado) */
 async function onlSetSafe(id,d){try{const c=apps.loja,F=c.F,r=F.doc(c.db,'online',id);
  if(!F.runTransaction)return onlSet(id,d);
- await F.runTransaction(c.db,async t=>{const x=await t.get(r);if(!x.exists())return;const cur=x.data().st,ia=OSTEP.indexOf(cur),ib=OSTEP.indexOf(d.st);d={st:d.st,n:d.n};
-  if(OFIM.includes(cur)||ia>ib){t.update(r,{n:d.n});return}t.update(r,{...d,dev:DEV,okAt:Date.now()})})}catch(e){const k=(d._k||0)+1;if(k<40)setTimeout(()=>onlSetSafe(id,{...d,_k:k}),15000)}}
+ await F.runTransaction(c.db,async t=>{const x=await t.get(r);if(!x.exists())return;const cur=x.data().st,ia=OSTEP.indexOf(cur),ib=OSTEP.indexOf(d.st);d=d.n==null?{st:d.st}:{st:d.st,n:d.n};
+  if(OFIM.includes(cur)||ia>ib){if(d.n!=null)t.update(r,{n:d.n});return}t.update(r,{...d,dev:DEV,okAt:Date.now()})})}catch(e){const k=(d._k||0)+1;if(k<40)setTimeout(()=>onlSetSafe(id,{...d,_k:k}),15000)}}
 function onlSet(id,d){try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',id),{...d,dev:DEV,okAt:Date.now()}).catch(()=>{})}catch(e){}}
 let onlSeen=new Set(),onlRingAt=0,onlLastN=-1;
 function onlProc(){if(!ls.get('onl',false))return;if(!onlBusy&&!onlWhy()&&onlPend().some(id=>!onlCan(ONLP[id])))return void onlAuto();const pend=onlPend(),pill=$('#onlPill');
