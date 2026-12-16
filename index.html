@@ -1502,7 +1502,9 @@ function fnPill(){const b=$('#fnPill');b.style.display=FUNCS.length?'inline-flex
 $('#fnPill').onclick=()=>{if(!(FN&&FN.id==='gerente'))return ask(`Sair e trocar de funcionário? ${FN?FN.nome+' vai sair.':''}`,'Trocar',lockNow);
  $('#mB').innerHTML=`<div class="top"><h2>${esc(FN.nome)} · gerente</h2>${X}</div><p style="margin:8px 0 0;color:var(--mut)">O que você quer fazer?</p>
  ${GERS.length>1?'<button class="btn gold" id="gTroca" style="width:100%;margin-top:14px;min-height:56px;font-size:18px">Trocar de gerente</button>':''}
- <button class="btn alt" id="gSai" style="width:100%;margin-top:10px;min-height:54px">Sair (voltar para os nomes)</button>`;open('ovB');
+ <button class="btn alt" id="gSai" style="width:100%;margin-top:10px;min-height:54px">🚪 Sair (voltar para os nomes)</button>
+ ${delMode()?'<button class="btn ghost" id="gDlSair" style="width:100%;margin-top:10px;min-height:54px">🛵 Sair do modo delivery neste aparelho</button>':''}`;open('ovB');
+ if($('#gDlSair'))$('#gDlSair').onclick=()=>ask('Tirar este aparelho do modo delivery? Ele para de receber os pedidos do site e volta a ser um aparelho normal da loja.','Sair do modo delivery',()=>{ls.set('modo','');ls.set('onl',false);onlStop();onlStatus();ev('online',`Aparelho “${CL.nome}” saiu do modo delivery`);toast('Aparelho voltou ao normal');tabsUI();location.hash='#balcao';route()});
  $('#gSai').onclick=()=>{close('ovB');lockNow()};
  if($('#gTroca'))$('#gTroca').onclick=()=>{close('ovB');lockNow();setTimeout(()=>{const b=$('#lkGer');if(b)b.click()},60)}};
 /* troca de turno: quando outra pessoa entra com o caixa aberto no nome de alguém */
