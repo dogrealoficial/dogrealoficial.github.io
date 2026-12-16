@@ -192,10 +192,11 @@ a.wa{display:flex;justify-content:center;align-items:center;text-decoration:none
 .pg h2{font-size:26px;font-weight:800;margin:26px 0 10px}
 .pg h2:first-child{margin-top:4px}
 .box{border:2px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--card)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .kpi{border:2px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--card)}
 .kpi span{display:block;font-size:14px;color:var(--mut);font-weight:600}
-.kpi b{display:block;font-size:clamp(24px,3.4vw,32px);font-weight:800;line-height:1.15;white-space:nowrap}
+.kpi{min-width:0;overflow:hidden}.kpi b{display:block;font-size:clamp(20px,2.2vw,28px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.rtabs.r4{grid-template-columns:repeat(4,1fr)}.rtabs.r4 button{font-size:14px}@media(max-width:620px){.rtabs.r4{grid-template-columns:1fr 1fr}}
 .kpi small{font-size:13px;font-weight:600}
 .up{color:var(--ok)}.down{color:var(--bad)}
 .kpi.main{background:var(--wine);border-color:var(--wine);color:#fff}.kpi.main span{color:#f3caca}
@@ -1041,7 +1042,7 @@ function mvModal(t){if(!CX){openCaixa(true);return}
   const m=/motoboy/i.test(why)?mb:'';if(/motoboy/i.test(why)&&MOTOS().length&&!m)return toast('Toque no nome do motoboy');const d=why==='Outro'?x:why+(m?' · '+m:'')+(x?' · '+x:'');CX.movs.push({at:Date.now(),t,v,d,func:who()});sv.cx();close('ovB');refresh();syncCx(CX);
   ev(t,`${t==='ret'?'Retirada':'Reforço'}: ${d}`,v);toast(`${t==='ret'?'Retirada':'Valor adicionado'} de ${R(v)} registrado`)}}
 function cxRes(c){
- const os=ORD.filter(o=>o.cx===c.id&&!o.cancel),pay={Pix:0,'Cartão':0,Dinheiro:0};
+ const os=ORD.filter(o=>o.cx===c.id&&!o.cancel&&!o.online),pay={Pix:0,'Cartão':0,Dinheiro:0};
  os.forEach(o=>pay[o.pag]=(pay[o.pag]||0)+o.total);
  const sang=c.movs.filter(m=>m.t==='ret').reduce((s,m)=>s+m.v,0),sup=c.movs.filter(m=>m.t==='ref').reduce((s,m)=>s+m.v,0);
  const dl=os.filter(o=>o.online);
@@ -1060,8 +1061,49 @@ function openCaixa(fromSale){
  if($('#cxFn'))$('#cxFn').onclick=()=>pickFn(()=>openCaixa(fromSale));
  $('#cxGo').onclick=()=>{if(FUNCS.length&&!FN)return pickFn(()=>openCaixa(fromSale));cxDraft='';CX={id:'cx'+Date.now().toString(36),aberto:Date.now(),troco:num($('#cxTroco').value),op:FUNCS.length?FN.nome:$('#cxOp').value.trim(),movs:[]};sv.cx();close('ovB');cxPill();toast('Caixa aberto');syncCx(CX);onlStatus();setTimeout(onlProc,500);ev('abrir',`Abriu o caixa com ${R(CX.troco)} de troco`,CX.troco);refresh()};
 }
+/* CAIXA DO DELIVERY: fechado separado do caixa da loja. Conta os pedidos do site desde o último fechamento do delivery. */
+var CXV='loja';let DCX=ls.get('dcx',{last:0,hist:[]});
+async function dcxLoad(){try{const c=apps.loja;const d=(await c.F.getDoc(c.F.doc(c.db,'config','dlcx'))).data();if(d&&(+d.last||0)>=(DCX.last||0)){DCX={last:+d.last||0,hist:Array.isArray(d.hist)?d.hist:[]};ls.set('dcx',DCX)}}catch(e){}}
+const dcxIni=()=>Math.max(DCX.last||0,ZERO);
+function dcxRes(l,a,b){const os=l.filter(o=>!o.cancel&&o.at>=a&&o.at<b),pay={Pix:0,'Cartão':0,Dinheiro:0};os.forEach(o=>pay[o.pag]=(pay[o.pag]||0)+o.total);
+ const M=mbAcerto(os,{a,b}),mbs=Object.entries(M).map(([k,m])=>({k,n:m.n,tx:m.tx,tot:mbPaga(k,m).tot}));const r2=v=>Math.round(v*100)/100;
+ return{n:os.length,total:r2(os.reduce((t,o)=>t+o.total,0)),pay,taxa:r2(os.reduce((t,o)=>t+(+o.taxa||0),0)),mbs,mb:r2(mbs.reduce((t,m)=>t+m.tot,0)),canc:l.filter(o=>o.cancel&&o.at>=a&&o.at<b).length,and:os.filter(o=>o.st==='preparo'||o.st==='aceito'||o.st==='saiu').length}}
+const dch=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hm(t);
+function renderDcx(el,tabs){el.innerHTML=tabs+'<p style="color:var(--mut)">Carregando o caixa do delivery…</p>';
+ (async()=>{await dcxLoad();const a=dcxIni(),b=Date.now()+1000,l=await dlFetch(a,b),r=dcxRes(l,a,b);
+  const hist=(DCX.hist||[]).slice(0,15).map((h,i)=>`<tr><td>${dch(h.a)} – ${dch(h.f)}</td><td class="n">${h.n}</td><td class="n">${R(h.total)}</td><td class="n ${h.cont==null||Math.abs(h.dif)<.01?'':(h.dif<0?'down':'up')}">${h.cont==null?'—':Math.abs(h.dif)<.01?'certo':R(h.dif)}</td><td class="n"><button class="lnk" data-dcxv="${i}">Ver papel</button><button class="lnk" data-dcxp="${i}">Imprimir</button></td></tr>`).join('');
+  el.innerHTML=tabs+`<h2>🛵 Caixa do delivery <small style="font-size:15px;color:var(--mut)">desde ${dch(a)}</small></h2>
+  <div class="kpis"><div class="kpi main"><span>Vendido no delivery</span><b class="money">${R(r.total)}</b><small>${r.n} pedido${r.n===1?'':'s'}${r.canc?' · '+r.canc+' cancelado'+(r.canc>1?'s':''):''}</small></div>
+  <div class="kpi"><span>Dinheiro (com os motoboys)</span><b class="money">${R(r.pay.Dinheiro)}</b><small style="color:var(--mut)">pedidos pagos em dinheiro</small></div>
+  <div class="kpi"><span>Pix</span><b class="money">${R(r.pay.Pix)}</b></div><div class="kpi"><span>Cartão</span><b class="money">${R(r.pay['Cartão'])}</b></div>
+  <div class="kpi"><span>Taxas de entrega</span><b class="money">${R(r.taxa)}</b><small style="color:var(--mut)">já dentro do vendido</small></div></div>
+  ${r.mbs.length?`<div class="box" style="margin-top:12px"><b>🛵 A pagar aos motoboys</b>${r.mbs.map(m=>`<div class="tot"><span>${esc(m.k)} · ${m.n} entrega${m.n===1?'':'s'}</span><span class="money">${R(m.tot)}</span></div>`).join('')}<div class="tot"><b>Total</b><b class="money">${R(r.mb)}</b></div><small style="color:var(--mut)">taxas + diária. Detalhes em 🛵 Relatório delivery.</small></div>`:''}
+  ${r.and?`<p class="hint" style="margin-top:10px">⚠ ${r.and} pedido${r.and>1?'s':''} ainda em andamento. Eles entram neste fechamento.</p>`:''}
+  <button class="btn red" id="dcxClose" style="width:100%;margin-top:12px;min-height:56px;font-size:18px">Fechar caixa do delivery</button>
+  <h2>Fechamentos anteriores do delivery</h2>${hist?`<div class="box" style="overflow-x:auto"><table><thead><tr><th>Período</th><th class="n">Pedidos</th><th class="n">Vendas</th><th class="n">Dinheiro</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>`:'<p class="empty">Nenhum fechamento do delivery ainda.</p>'}`;
+  el.dataset.dcx=JSON.stringify({a,r})})().catch(()=>{el.innerHTML=tabs+'<div class="box" style="margin-top:12px"><p style="margin:0">Não deu para carregar o caixa do delivery. Precisa de <b>internet</b> e do aparelho ligado ao painel.</p></div>'})}
+function dcxLines(h){const ln='-'.repeat(W());return['@C@BDOG REAL','@C@BFECHAMENTO DO DELIVERY',...(h.por?['@CResponsavel: '+h.por]:[]),'@C'+dch(h.a)+' - '+dch(h.f),ln,two('Pedidos',String(h.n)),two('Pix',R(h.pay.Pix)),two('Cartao',R(h.pay['Cartão'])),two('Dinheiro',R(h.pay.Dinheiro)),'@B'+two('TOTAL VENDIDO',R(h.total)),two('Taxas de entrega',R(h.taxa)),ln,
+ ...(h.mbs||[]).map(m=>two(m.k+' ('+m.n+')',R(m.tot))),...((h.mbs||[]).length?[two('A pagar motoboys',R(h.mb)),ln]:[]),...(h.cont!=null?[two('Dinheiro esperado',R(h.pay.Dinheiro)),two('Contado',R(h.cont)),'@B'+two(Math.abs(h.dif)<.01?'CERTINHO':h.dif<0?'FALTOU':'SOBROU',R(Math.abs(h.dif)))]:[]),'','']}
+async function dcxPrint(h){const k=PR('d').ch?'d':'';if(!PR(k).ch&&!(await connectPrinter(k)))return;try{await printLines(dcxLines(h),1,k);toast('Impresso')}catch(e){toast('Falha ao imprimir')}}
+document.addEventListener('click',e=>{const host=e.target.closest('#cxPg,#mA');if(!host)return;
+ const v=e.target.closest('[data-dcxv]');if(v){const h=DCX.hist[+v.dataset.dcxv];if(h)showPaper(dcxLines(h),'Fechamento do delivery');return}
+ const pp=e.target.closest('[data-dcxp]');if(pp){const h=DCX.hist[+pp.dataset.dcxp];if(h)dcxPrint(h);return}
+ if(e.target.id!=='dcxClose')return;let st;try{st=JSON.parse(host.dataset.dcx||'')}catch(err){return}const r=st.r;
+ $('#mB').innerHTML=`<div class="top"><h2>Fechar caixa do delivery</h2>${X}</div>
+  <div class="box" style="margin-top:12px"><div class="tot"><span>Pedidos</span><b>${r.n}</b></div><div class="tot"><span>Pix</span><span class="money">${R(r.pay.Pix)}</span></div><div class="tot"><span>Cartão</span><span class="money">${R(r.pay['Cartão'])}</span></div><div class="tot"><span>Dinheiro</span><span class="money">${R(r.pay.Dinheiro)}</span></div><div class="tot"><b>Total vendido</b><b class="money">${R(r.total)}</b></div></div>
+  <label class="f">Dinheiro recebido dos motoboys (contado) <small style="color:var(--mut)">opcional</small></label><input id="dcxC" inputmode="decimal" placeholder="${br(r.pay.Dinheiro.toFixed(2))}">
+  <div class="tot big" style="margin-top:10px"><span id="dcxL">Diferença</span><span class="money" id="dcxD">—</span></div>
+  <button class="btn red" id="dcxGo" style="width:100%;margin-top:16px;min-height:54px">Confirmar fechamento do delivery</button>`;open('ovB');
+ $('#dcxC').oninput=()=>{const d=num($('#dcxC').value)-r.pay.Dinheiro;$('#dcxD').textContent=Math.abs(d)<.01?'Certinho':R(d);$('#dcxD').className='money '+(Math.abs(d)<.01||d>0?'up':'down');$('#dcxL').textContent=d<-.009?'Faltando':d>.009?'Sobrando':'Diferença'};
+ $('#dcxGo').onclick=async()=>{const t=$('#dcxC').value.trim(),c=t===''?null:num(t),f=Date.now(),a=st.a;
+  const h={a,f,n:r.n,total:r.total,pay:r.pay,taxa:r.taxa,mbs:r.mbs,mb:r.mb,cont:c,dif:c==null?0:Math.round((c-r.pay.Dinheiro)*100)/100,por:who()||''};
+  DCX={last:f,hist:[h,...(DCX.hist||[])].slice(0,40)};ls.set('dcx',DCX);put('config','dlcx',{last:f,hist:DCX.hist,at:f,dev:DEV});
+  ev('fechar',`Fechou o caixa do delivery · ${r.n} pedidos · vendas ${R(r.total)}${c==null?'':' · dinheiro contado '+R(c)+(Math.abs(h.dif)<.01?' (certinho)':h.dif<0?' (faltou '+R(-h.dif)+')':' (sobrou '+R(h.dif)+')')}`,r.total);
+  close('ovB');toast('Caixa do delivery fechado');if(host.id==='cxPg')renderCaixa();else dcxModal();
+  if(PR('d').ch||PR('').ch)try{await printLines(dcxLines(h),1,PR('d').ch?'d':'')}catch(err){}}});
+function dcxModal(){$('#mA').dataset.onl='';$('#mA').innerHTML=`<div class="top"><h2>💰 Caixa do delivery</h2>${X}</div><div id="dcxIn"></div>`;open('ovA');renderDcx($('#mA'),`<div class="top"><h2>💰 Caixa do delivery</h2>${X}</div>`)}
 function renderCaixa(){
- cxPill();
+ cxPill();if(CXV==='dl'&&!(FUNCS.length&&FN&&FN.id!=='gerente'&&!relFull))return renderDcx($('#cxPg'),cxTabs('dcx'));
  const hist=CXS.slice(0,15).map(c=>`<tr><td>${new Date(c.aberto).toLocaleDateString('pt-BR')} <small style="color:var(--mut)">${hm(c.aberto)}–${hm(c.fechado)}</small></td><td class="n">${c.res.n}</td><td class="n">${R(c.res.total)}</td><td class="n ${Math.abs(c.dif)<.01?'':(c.dif<0?'down':'up')}">${Math.abs(c.dif)<.01?'certo':R(c.dif)}</td><td class="n"><button class="lnk" data-scx="${c.id}">${c.bk?'Arquivo':'Enviar arquivo'}</button><button class="lnk" data-vcx="${c.id}">Ver papel</button><button class="lnk" data-pcx="${c.id}">Imprimir</button></td></tr>`).join('');
  const histHTML=`<h2>Caixas anteriores</h2>${CXS.length?`<div class="box" style="overflow-x:auto"><table><thead><tr><th>Dia</th><th class="n">Pedidos</th><th class="n">Vendas</th><th class="n">Diferença</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>`:'<p class="empty">Nenhum caixa fechado ainda.</p>'}`;
  if(!CX){$('#cxPg').innerHTML=cxTabs('cx')+`<p class="hint"><b>Como funciona:</b> abra o caixa ao chegar, informando o dinheiro de troco. Durante o dia, registre retiradas (ex.: pagar o gás) e reforços. No fim do dia, conte o dinheiro e feche o caixa: o sistema mostra se sobrou ou faltou.</p>
@@ -1271,9 +1313,9 @@ $('#rpPg').addEventListener('click',e=>{const v=e.target.closest('[data-mbv]'),c
  const g=range(rp.p,rp.ref);copyText([`*Dog Real · Acerto do motoboy*`,`*${k}* · ${g.lab}`,'',`Entregas: ${m.n}`,...Object.entries(m.por).sort((a,b)=>+a[0]-+b[0]).map(([t,c])=>`  ${c} × taxa ${R(+t)} = ${R(c*+t)}`),`Taxas: ${R(m.tx)}`,`Diária${dd?' × '+m.dias.size:''}: ${R(p.di)}`,`*Total a pagar: ${R(p.tot)}*`,'','Entregas:',...m.l.map(o=>'  '+mbLinha(o,dd))].join('\n'),'Acerto copiado: cole no WhatsApp')});
 const relTabs=()=>cxTabs(rpTab==='del'?'del':'loja');
 function cxTabs(cur){const fu=FUNCS.length&&FN&&FN.id!=='gerente'&&!relFull,b=(k,l)=>`<button data-cxt="${k}" class="${cur===k?'on':''}">${l}</button>`;
- return `<div class="rtabs${fu?'':' r3'}">${b('cx','💰 Caixa')}${fu?b('mine','📊 Minhas vendas'):b('loja','🏪 Relatório loja')+b('del','🛵 Relatório delivery')}</div>`}
+ return `<div class="rtabs${fu?'':' r4'}">${b('cx',fu?'💰 Caixa':'💰 Caixa loja')}${fu?b('mine','📊 Minhas vendas'):b('dcx','🛵 Caixa delivery')+b('loja','🏪 Relatório loja')+b('del','🛵 Relatório delivery')}</div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-cxt]');if(!t)return;const k=t.dataset.cxt;
- if(k==='cx'){if(location.hash!=='#caixa')location.hash='#caixa';return}
+ if(k==='cx'||k==='dcx'){CXV=k==='dcx'?'dl':'loja';if(location.hash!=='#caixa')location.hash='#caixa';else renderCaixa();return}
  if(k==='loja'||k==='del'){rpTab=k;ls.set('rpTab',rpTab)}
  if(location.hash!=='#relatorios')location.hash='#relatorios';else renderRel()});
 $('#rpPg').addEventListener('click',async e=>{
@@ -1814,7 +1856,7 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
  const ab=ls.get('dlAb',true);
  g.innerHTML=`<div style="max-width:780px;margin:0 auto">${delMode()?`<div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;${ab?'':'border-color:var(--bad)'}"><i class="dot ${ab?'ok':''}" style="width:14px;height:14px"></i><b style="font-size:18px;flex:1">${ab?'Aberto para pedidos':'Fechado para pedidos'}</b>
    <button class="btn ${ab?'ghost':'gold'}" id="dlAb" style="flex:none;min-height:50px">${ab?'Fechar para pedidos':'Abrir para pedidos'}</button></div>`:CX?'':'<div class="closed" style="margin-bottom:12px"><span>Caixa fechado: os clientes veem a loja <b>fechada</b>. Abra o caixa para receber pedidos.</span><button id="dlCx">Abrir caixa</button></div>'}
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:4px 0 0;flex:1">🛵 Pedidos do site</h2><button class="btn ${DLCFG?'':'ghost'}" id="dlCfgB" style="flex:none;min-height:46px">⚙️ Configurações${DLCFG?' ▲':''}</button></div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:4px 0 0;flex:1">🛵 Pedidos do site</h2><button class="btn alt" id="dlCxB" style="flex:none;min-height:46px">💰 Caixa do delivery</button><button class="btn ${DLCFG?'':'ghost'}" id="dlCfgB" style="flex:none;min-height:46px">⚙️ Configurações${DLCFG?' ▲':''}</button></div>
   ${onlAutoOn()?'':'<p style="margin:6px 0 0;color:var(--bad);font-weight:700">🤖 O aceite automático está desligado (em ⚙️ Configurações).</p>'}
   <div id="dlCfg" style="${DLCFG?'':'display:none;'}border:2px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin-top:10px"><h3 style="margin:10px 0 0">⚙️ Configurações do delivery</h3>
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center"><b>⏱️ Contador:</b><small style="color:var(--mut)">🔒 mudar pede a senha do gerente</small>
@@ -1908,6 +1950,7 @@ $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.valu
  if(e.target.id==='dlPrazo'||e.target.id==='dlAlerta'){const t=e.target,id=t.id,v=+t.value,old=id==='dlPrazo'?PRAZO():ALERTA();t.value=old;
   gerente(id==='dlPrazo'?`Mudar o prazo do contador para ${v} min`:`Mudar o aviso vermelho para ${v} min`,()=>{ls.set(id,v);const el=$('#'+id);if(el)el.value=v;tmrTick();ev('contador',`Contador: ${id==='dlPrazo'?'prazo':'aviso vermelho'} de ${old} para ${v} min`);toast('Contador ajustado')})}});
 $('#dlPg').addEventListener('click',e=>{
+ if(e.target.id==='dlCxB')return dcxModal();
  if(e.target.id==='dlCfgB'||e.target.id==='dlCfgF'){DLCFG=e.target.id==='dlCfgB'?!DLCFG:false;renderDel();if(DLCFG)$('#dlCfg').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(e.target.id==='dlSomT'){beep();return toast('Tocando: '+SONS[ls.get('dlSom','campainha')])}
 
