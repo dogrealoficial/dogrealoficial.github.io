@@ -553,7 +553,14 @@ function add4(m){if(!m||!m.prods||m.add4)return false;
 function add5(m){if(!m||!m.prods||m.add5)return false;const p=m.prods.find(x=>x.id==='p20');if(p&&p.grp)p.grp.forEach(g=>g.min=0);m.add5=1;return true}
 // Dog no Prato: todo grupo obrigatório, com a opção "Sem queijo/carne/molho/complemento"
 function add6(m){if(!m||!m.prods||m.add6)return false;const p=m.prods.find(x=>x.id==='p20');if(p&&p.grp)p.grp.forEach(g=>g.min=1);m.add6=1;return true}
-function addNovos(m){const a=add1(m),b=add2(m),c=add3(m),d=add4(m),e=add5(m),f=add6(m);return a||b||c||d||e||f}
+// bairros e taxas de entrega (lista do dono, dez/2026)
+const BAI7=[['São Marcos',4],['Serra Centro',4],['Maria Niobe',4],['Cascata',4],['São Judas Tadeu',4],['São Domingos',4],['Vista da Serra I',4],['Vista da Serra II',4],['Jardim da Serra',4],['Colina da Serra',4],['São Lourenço',4],['Divinópolis',6],['São Marcos II',4],['São Marcos III',4],['Caçaroca',4],['Continental',4],['Agrovila',6],['Jardim Guanabara',4],['Nossa Senhora da Conceição',4],['Residencial Centro da Serra 1ª etapa',4],['Residencial Centro da Serra 2ª etapa',6],['Colina do Campo / Campinho',6],['Planalto Serrano Bloco A',5],['Serra Ville',8],['Jardim Bela Vista',5],['Palmeiras',6],['Santo Antônio',4],['Campinho da Serra I',5]];
+function add7(m){if(!m||!m.prods||m.add7)return false;m.bairros=m.bairros||[];
+ BAI7.forEach(([n,t])=>{const b=m.bairros.find(x=>x.n.toLowerCase()===n.toLowerCase());if(b)b.t=t;else m.bairros.push({n,t})});m.bairros.sort((a,b)=>a.n.localeCompare(b.n));m.add7=1;return true}
+// combo: escolher o refrigerante (mesmos sabores do refrigerante lata)
+function add8(m){if(!m||!m.prods||m.add8)return false;const c=m.prods.find(x=>x.id==='p13'),r=m.prods.find(x=>x.id==='p6');
+ if(c&&!(c.esc&&c.esc.length)){c.esc=(r&&r.esc&&r.esc.length?r.esc:['Coca-Cola','Coca-Cola Zero','Guaraná','Guaraná Zero','Fanta Uva','Fanta Laranja']).slice();c.escT='Escolha o refrigerante'}m.add8=1;return true}
+function addNovos(m){const a=add1(m),b=add2(m),c=add3(m),d=add4(m),e=add5(m),f=add6(m),g=add7(m),h=add8(m);return a||b||c||d||e||f||g||h}
 function add1(m){if(!m||!m.prods||m[NOVOS.k])return false;m.cats=m.cats||[];
  if(!m.cats.find(c=>c.id===NOVOS.cat.id)){const i=m.cats.findIndex(c=>c.id==='bebidas');m.cats.splice(i<0?m.cats.length:i,0,{...NOVOS.cat})}
  NOVOS.prods.forEach(p=>{if(!m.prods.find(x=>x.id===p.id))m.prods.push({ativo:true,...JSON.parse(JSON.stringify(p))})});
@@ -799,7 +806,7 @@ async function pubLoad(force){if(!force&&Date.now()-PUB.at<8000)return;PUB.at=Da
  if(location.hash.slice(1)===''){if(!$('#ovProd').classList.contains('on'))renderMenu();if($('#ovCart').classList.contains('on')&&!$('#mCart').contains(document.activeElement)&&!onlSending)renderCart()}}
 const OK=Object.assign({nome:'',tel:'',bairro:'',end:'',comp:'',pag:'',troco:'',semTroco:false,loc:'',locAc:0,cep:''},ls.get('onlCk',{}));
 const okPagReset=()=>{OK.pag='';OK.troco='';OK.semTroco=false;ls.set('onlCk',OK)};
-const bairros=()=>(D.bairros||[]).filter(b=>b.n);
+const bairros=()=>(D.bairros||[]).filter(b=>b.n&&!b.off);
 const onlTaxa=()=>{const b=bairros().find(x=>x.n===OK.bairro);return b?+b.t||0:0};
 let onlSending=false,onlPoll=0,locBusy=false,locMsg='';
 // preenche o endereço sozinho: pela localização (OpenStreetMap) ou pelo CEP (ViaCEP); a pessoa só confere
@@ -1129,7 +1136,7 @@ function renderEst(){const tb=`<div class="rtabs" style="margin:0 0 12px"><butto
 }
 $('#stPg').addEventListener('click',e=>{
  {const t=e.target.closest('[data-estt]');if(t){ESTT=t.dataset.estt;return renderEst()}}
- if(ESTT==='pau'&&e.target.closest('[data-pau],[data-pop]'))return pauClick(e,renderEst);
+ if(ESTT==='pau'&&e.target.closest('[data-pau],[data-pop],[data-pbai]'))return pauClick(e,renderEst);
  const b=e.target.closest('[data-in],[data-aj],[data-ed]');
  if(e.target.id==='nwGo'){const n=$('#nwN').value.trim();if(!n)return toast('Digite o nome do item');EST.push({id:'e'+Date.now().toString(36),nome:n,un:$('#nwU').value,qtd:num($('#nwQ').value),min:num($('#nwM').value)});sv.est();renderEst();toast('Item cadastrado');ev('estoque',`Cadastrou no estoque: ${n}`)}
  if(!b)return;const it=est(b.dataset.in||b.dataset.aj||b.dataset.ed);
@@ -1671,7 +1678,7 @@ function cfgApply(d){if(!d||!(d.at>cfgAt))return false;
 let cfgOn=false;
 function cfgListen(){if(cfgOn||!clU||!apps.loja)return;cfgOn=true;const c=apps.loja;
  c.F.onSnapshot(c.F.doc(c.db,'config','loja'),s=>{const d=s.data();if(d&&d.dev!==DEV&&cfgApply(d)){fnPill();route();toast('Funcionários e cardápio atualizados de outro aparelho')}
-  if(d&&addNovos(D)){sv.menu();route();toast('Sobremesas novas entraram no cardápio')}},()=>{cfgOn=false;setTimeout(cfgListen,60000)})}
+  if(d&&addNovos(D)){sv.menu();route();toast('Cardápio atualizado')}},()=>{cfgOn=false;setTimeout(cfgListen,60000)})}
 // liga a senha do gerente à conta loja (uma vez), para liberar aparelhos novos só com ela
 async function gLink(pin,verbose){const gp=ls.get('gp',null);
  if(verbose){if(!CL.on)return toast('Primeiro conecte este aparelho ao painel (logo acima)');if(!clU||!apps.loja)return toast('O painel está desconectado: entre de novo com a senha da conta loja');if(!navigator.onLine)return toast('Precisa de internet')}
@@ -1702,10 +1709,13 @@ function liberar(){
 
 /* ======================= PEDIDOS PELO SITE: a loja recebe e imprime ======================= */
 const onlLink=()=>location.origin+location.pathname;
-function renderBa(){const bs=D.bairros||[];$('#baList').innerHTML=bs.map((b,i)=>`<div class="fu"><b>${esc(b.n)}</b><span class="money">${+b.t?R(+b.t):'grátis'}</span><button class="lnk" data-bdel="${i}">Remover</button></div>`).join('')||'<p style="color:var(--mut)">Nenhum bairro ainda. Sem bairro cadastrado, o cliente digita o bairro e a entrega fica sem taxa.</p>'}
+function renderBa(){const bs=D.bairros||[];$('#baList').innerHTML=bs.map((b,i)=>`<div class="fu" style="${b.off?'opacity:.75':''}"><b style="${b.off?'text-decoration:line-through':''}">${esc(b.n)}</b><span class="money">${+b.t?R(+b.t):'grátis'}</span><button class="btn ${b.off?'red':'alt'}" data-boff="${i}" style="flex:none;min-height:40px;padding:6px 12px">${b.off?'⏸ Pausado':'✅ Entregando'}</button><button class="lnk" data-bed="${i}">Taxa</button><button class="lnk" data-bdel="${i}">Remover</button></div>`).join('')||'<p style="color:var(--mut)">Nenhum bairro ainda. Sem bairro cadastrado, o cliente digita o bairro e a entrega fica sem taxa.</p>'}
 $('#baAdd').onclick=()=>{const n=$('#baN').value.trim(),t=num($('#baT').value);if(!n)return toast('Digite o nome do bairro');D.bairros=D.bairros||[];
  if(D.bairros.some(b=>b.n.toLowerCase()===n.toLowerCase()))return toast('Esse bairro já está na lista');D.bairros.push({n,t});D.bairros.sort((a,b)=>a.n.localeCompare(b.n));sv.menu();$('#baN').value=$('#baT').value='';renderBa();toast(n+' adicionado')};
-$('#baList').addEventListener('click',e=>{const d=e.target.closest('[data-bdel]');if(!d)return;const b=D.bairros[+d.dataset.bdel];ask(`Tirar o bairro ${b.n}?`,'Tirar',()=>{D.bairros.splice(+d.dataset.bdel,1);sv.menu();renderBa()},true)});
+$('#baList').addEventListener('click',e=>{const o=e.target.closest('[data-boff]');if(o){const b=D.bairros[+o.dataset.boff];b.off=!b.off;if(!b.off)delete b.off;sv.menu();renderBa();ev('cardapio',`${b.off?'Pausou':'Voltou a entregar no'} bairro ${b.n}`);return toast(b.off?`${b.n} pausado: some da lista do cliente`:`${b.n} voltou para a lista`)}
+ const ed=e.target.closest('[data-bed]');if(ed){const b=D.bairros[+ed.dataset.bed];$('#mB').innerHTML=`<div class="top"><h2>Taxa de ${esc(b.n)}</h2>${X}</div><input id="btxV" inputmode="decimal" value="${br((+b.t||0).toFixed(2))}" style="margin-top:14px"><button class="btn gold" id="btxGo" style="width:100%;margin-top:14px">Salvar</button>`;open('ovB');
+  $('#btxGo').onclick=()=>{const v=num($('#btxV').value),old=+b.t||0;b.t=v;sv.menu();close('ovB');renderBa();ev('cardapio',`Taxa do bairro ${b.n}: ${R(old)} → ${R(v)}`);toast('Taxa salva')};return}
+ const d=e.target.closest('[data-bdel]');if(!d)return;const b=D.bairros[+d.dataset.bdel];ask(`Tirar o bairro ${b.n}?`,'Tirar',()=>{D.bairros.splice(+d.dataset.bdel,1);sv.menu();renderBa()},true)});
 function renderOnlBox(){const b=$('#onlBox');if(!b)return;const on=ls.get('onl',false);
  b.innerHTML=!CL.on?'<p style="margin:0">Primeiro conecte este aparelho ao <b>Painel do dono</b> (logo abaixo). Os pedidos do site chegam pela internet.</p>':`
  <p style="margin-top:0">Quando o cliente faz o pedido pelo link, este aparelho <b>toca</b> e mostra o pedido. Se nada estiver pausado e o estoque der, o pedido é <b>aceito, impresso e vai para preparo sozinho</b>. “Saiu para entrega” e “Finalizar” são feitos <b>só pelo motoboy</b>, no celular dele. O cliente acompanha cada etapa. Deixe ligado em <b>um aparelho só</b>: o iPad do balcão, aberto no <b>Bluefy</b>, com a impressora conectada e a tela ligada.</p>
@@ -1778,8 +1788,8 @@ function renderPau(){$('#paPg').innerHTML=pauHTML()}
 function pauHTML(){const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id));
  return`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender. Nos que têm sabores, dá para pausar <b>só o sabor</b> que acabou.</p>
  ${cs.map(c=>`<h3 style="margin:16px 0 6px">${esc(c.nome)}</h3><div class="box">${D.prods.filter(p=>p.cat===c.id).map(p=>`<div class="tot" style="align-items:center;min-height:56px"><span style="font-size:17px;${p.ativo?'':'color:var(--mut);text-decoration:line-through'}">${esc(p.nome)}</span>
-  <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>${p.ativo&&p.esc?.length&&!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="popts">${p.esc.map(o=>`<button class="popt ${escOff(p,o)?'off':''}" data-pop="${esc(p.id)}" data-o="${esc(o)}">${escOff(p,o)?'⏸':'✅'} ${esc(o)}</button>`).join('')}</div>`:''}`).join('')}</div>`).join('')}</div>`}
-function pauClick(e,re){const po=e.target.closest('[data-pop]');if(po){const p=prod(po.dataset.pop),o=po.dataset.o;if(!p)return;const off=new Set(p.escOff||[]);off.has(o)?off.delete(o):off.add(o);p.escOff=[...off];sv.menu();
+  <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>${p.ativo&&p.esc?.length&&!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="popts">${p.esc.map(o=>`<button class="popt ${escOff(p,o)?'off':''}" data-pop="${esc(p.id)}" data-o="${esc(o)}">${escOff(p,o)?'⏸':'✅'} ${esc(o)}</button>`).join('')}</div>`:''}`).join('')}</div>`).join('')}${(D.bairros||[]).length?`<h2 style="margin:24px 0 0">🛵 Bairros de entrega</h2><p style="margin:4px 0 8px;color:var(--mut)">Toque para <b>pausar</b> um bairro: ele some da lista do cliente no site. Toque de novo para voltar a entregar.</p><div class="box">${D.bairros.map((b,i)=>`<div class="tot" style="align-items:center;min-height:52px"><span style="font-size:16px;${b.off?'color:var(--mut);text-decoration:line-through':''}">${esc(b.n)} <small style="color:var(--mut)">${R(+b.t||0)}</small></span><button class="btn ${b.off?'red':'alt'}" data-pbai="${i}" style="flex:none;min-width:150px;min-height:46px">${b.off?'⏸ Pausado':'✅ Entregando'}</button></div>`).join('')}</div>`:''}</div>`}
+function pauClick(e,re){{const pb=e.target.closest('[data-pbai]');if(pb){const b=D.bairros[+pb.dataset.pbai];if(!b)return;b.off=!b.off;if(!b.off)delete b.off;sv.menu();ev('cardapio',`${b.off?'Pausou':'Voltou a entregar no'} bairro ${b.n}`);toast(b.off?`${b.n} pausado`:`${b.n} voltou`);return re()}}const po=e.target.closest('[data-pop]');if(po){const p=prod(po.dataset.pop),o=po.dataset.o;if(!p)return;const off=new Set(p.escOff||[]);off.has(o)?off.delete(o):off.add(o);p.escOff=[...off];sv.menu();
   ev('cardapio',`${off.has(o)?'Pausou':'Voltou a vender'} ${p.nome}: ${o}`);toast(off.has(o)?`${o} pausado`:`${o} voltou`);return re()}
  const b=e.target.closest('[data-pau]');if(!b)return;const p=prod(b.dataset.pau);if(!p)return;p.ativo=!p.ativo;sv.menu();
  ev('cardapio',`${p.ativo?'Voltou a vender':'Pausou'} ${p.nome}`);toast(p.ativo?p.nome+' voltou para o cardápio':p.nome+' pausado');re()}
@@ -1855,7 +1865,7 @@ function onlCan(d){if(!d||!Array.isArray(d.items)||!d.items.length)return 'pedid
  for(const it of d.items){const p=prod(String(it.pid||''));if(!p||!onlOk(it))return 'pausado: '+(it.nome||'item')+(it.ch?' ('+it.ch+')':'');
   const q=Math.max(1,Math.round(+it.qty||1));Object.entries(p.usa||{}).forEach(([k,u])=>need[k]=(need[k]||0)+u*q)}
  for(const [k,q] of Object.entries(need)){const e=est(k);if(e&&e.qtd<q-1e-9)return 'falta no estoque: '+e.nome}
- if(!(D.bairros||[]).some(x=>x.n===d.bairro))return 'bairro não cadastrado: '+(d.bairro||'?');return ''}
+ {const b=(D.bairros||[]).find(x=>x.n===d.bairro);if(!b)return 'bairro não cadastrado: '+(d.bairro||'?');if(b.off)return 'bairro pausado: '+b.n}return ''}
 const onlWhy=()=>!onlAutoOn()?'desligado':'';
 const ONLNO={};let onlBusy=false,npBusy=false;
 setInterval(async()=>{if(npBusy||!PR('d').ch)return;const L=ORD.filter(o=>o.online&&o.np&&!o.cancel&&Date.now()-o.at<6*3600000);if(!L.length)return;npBusy=true;
