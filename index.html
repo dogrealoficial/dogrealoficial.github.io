@@ -1023,11 +1023,14 @@ function mvModal(t){if(!CX){openCaixa(true);return}
  <p style="color:var(--mut);margin:6px 0 0">${t==='ret'?'Todo dinheiro que sair da gaveta, para o caixa bater no fim do dia.':'Todo dinheiro que entrar na gaveta, como o troco que o motoboy devolveu.'}</p>
  <label class="f">Por quê?</label><div class="seg" id="mvR">${MVR[t].map((r,i)=>`<button data-r="${esc(r)}" class="${i===0?'on':''}">${esc(r)}</button>`).join('')}</div>
  <label class="f">Valor</label><input id="mvV" inputmode="decimal" placeholder="0,00">
- <label class="f" id="mvDL">Nome do motoboy ou detalhe (opcional)</label><input id="mvD">
+ <div id="mvMbW"><label class="f">Qual motoboy? <small style="color:var(--mut)">(toque no nome)</small></label><div class="seg" id="mvMb" style="flex-wrap:wrap">${MOTOS().map(m=>`<button data-mb="${esc(m.nome)}">🛵 ${esc(m.nome)}</button>`).join('')||'<span style="color:var(--mut)">Nenhum motoboy cadastrado (Configurar → Funcionários).</span>'}</div></div>
+ <label class="f" id="mvDL">Detalhe (opcional)</label><input id="mvD">
  <button class="btn gold" id="mvGo" style="width:100%;margin-top:16px;min-height:54px">Registrar</button>`;open('ovB');$('#mvV').focus();
- let why=MVR[t][0];$('#mvR').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;why=b.dataset.r;$('#mvR').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#mvDL').textContent=why==='Outro'?'Qual o motivo?':/motoboy/i.test(why)?'Nome do motoboy (opcional)':'Detalhe (opcional)'};
+ let why=MVR[t][0],mb='';const mbVis=()=>{$('#mvMbW').style.display=/motoboy/i.test(why)?'':'none'};mbVis();
+ $('#mvMb').onclick=e=>{const b=e.target.closest('[data-mb]');if(!b)return;mb=mb===b.dataset.mb?'':b.dataset.mb;$('#mvMb').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.mb===mb))};
+ $('#mvR').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;why=b.dataset.r;$('#mvR').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#mvDL').textContent=why==='Outro'?'Qual o motivo?':'Detalhe (opcional)';mbVis()};
  $('#mvGo').onclick=()=>{const v=num($('#mvV').value);if(!v)return toast('Informe o valor');const x=$('#mvD').value.trim();if(why==='Outro'&&!x)return toast('Escreva o motivo');
-  const d=why==='Outro'?x:why+(x?' · '+x:'');CX.movs.push({at:Date.now(),t,v,d,func:who()});sv.cx();close('ovB');refresh();syncCx(CX);
+  const m=/motoboy/i.test(why)?mb:'';if(/motoboy/i.test(why)&&MOTOS().length&&!m)return toast('Toque no nome do motoboy');const d=why==='Outro'?x:why+(m?' · '+m:'')+(x?' · '+x:'');CX.movs.push({at:Date.now(),t,v,d,func:who()});sv.cx();close('ovB');refresh();syncCx(CX);
   ev(t,`${t==='ret'?'Retirada':'Reforço'}: ${d}`,v);toast(`${t==='ret'?'Retirada':'Valor adicionado'} de ${R(v)} registrado`)}}
 function cxRes(c){
  const os=ORD.filter(o=>o.cx===c.id&&!o.cancel),pay={Pix:0,'Cartão':0,Dinheiro:0};
