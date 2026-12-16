@@ -233,6 +233,7 @@ a.wa{display:flex;justify-content:center;align-items:center;text-decoration:none
 .st .q.low{color:var(--bad)}
 .st .acts{display:flex;gap:6px}
 .stb{display:inline-block;color:#fff;font-size:13px;font-weight:800;border-radius:8px;padding:3px 9px;white-space:nowrap}
+.stLeg{margin:4px 0 0}.stLeg summary{cursor:pointer;color:var(--wine);font-weight:700}.stLi{display:flex;gap:10px;align-items:center;margin:8px 0}.stLi i{font-style:normal;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:20px;flex:none}.stLi small{color:var(--mut)}
 .stTiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}.stTiles button{border:2px solid var(--c);background:var(--card);border-radius:14px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:var(--ink)}
 .stTiles button i{font-style:normal;width:36px;height:36px;border-radius:10px;background:var(--c);display:grid;place-items:center;font-size:18px}.stTiles button b{font-size:20px;line-height:1.1}.stTiles button span{font-size:12.5px;font-weight:700;text-align:center}
 .stTiles button.on{background:var(--c);color:#fff}.stTiles button.on i{background:rgba(255,255,255,.25)}
@@ -1859,7 +1860,7 @@ const stK=o=>o.cancel||o.onlSt==='cancelado'||o.onlSt==='recusado'?'recusado':o.
 const stB=k=>{const c=STC[k]||STC.novo;return`<span class="stb" style="background:${c[0]}">${c[1]} ${c[2]}</span>`};
 let DLF='';
 function stTiles(pend,dia,hj){const n={novo:hj?pend.length:0,recusado:0,aceito:0,preparo:0,saiu:0,entregue:0};dia.forEach(o=>{const k=stK(o);if(k in n)n[k]++});
- return`<div class="stTiles">${Object.keys(STC).map(k=>`<button data-dlf="${k}" class="${DLF===k?'on':''}" style="--c:${STC[k][0]}"><i>${STC[k][1]}</i><b>${n[k]}</b><span>${STC[k][2]}</span></button>`).join('')}</div>${DLF?`<p style="margin:6px 0 0"><button class="lnk" data-dlf="">✕ Mostrar os pedidos em andamento</button></p>`:''}`}
+ return`<h3 style="margin:14px 0 0">📋 Status do pedido</h3><details class="stLeg"><summary>O que significa cada status?</summary>${Object.keys(STC).map(k=>`<div class="stLi"><i style="background:${STC[k][0]}">${STC[k][1]}</i><div><b>${STC[k][2]}</b><br><small>${STC[k][3]}</small></div></div>`).join('')}</details><div class="stTiles">${Object.keys(STC).map(k=>`<button data-dlf="${k}" class="${DLF===k?'on':''}" style="--c:${STC[k][0]}"><i>${STC[k][1]}</i><b>${n[k]}</b><span>${STC[k][2]}</span></button>`).join('')}</div>${DLF?`<p style="margin:6px 0 0"><button class="lnk" data-dlf="">✕ Mostrar os pedidos em andamento</button></p>`:''}`}
 /* modo delivery: tablet só para os pedidos do site (sem balcão, caixa, relatórios e configurar) */
 const delMode=()=>ls.get('modo','')==='delivery';
 const DEL_OK=['delivery','pausar','estoque'];
