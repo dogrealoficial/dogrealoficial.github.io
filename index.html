@@ -918,7 +918,7 @@ const nextNum=on=>todayOrders().filter(o=>!!o.online===!!on).reduce((m,o)=>Math.
 const lowOf=p=>Object.entries(p.usa||{}).some(([id,q])=>{const e=est(id);return e&&q>0&&e.qtd<q});
 function renderPdv(){
  const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id&&p.ativo));if(!cs.find(c=>c.id===pCat))pCat=cs[0]?.id;
- $('#pTabs').innerHTML=cs.map(c=>`<button data-pc="${esc(c.id)}" class="${c.id===pCat?'on':''}">${esc(c.nome)}</button>`).join('');
+ $('#pTabs').innerHTML=cs.map(c=>`<button data-pc="${esc(c.id)}" class="${c.id===pCat?'on':''}">${esc(c.nome)}</button>`).join('')+`<button data-avul="1" style="background:#fec919;color:#3a0000;border-color:#fec919">➕ Venda avulsa</button>`;
  $('#pTiles').innerHTML=D.prods.filter(p=>p.cat===pCat&&p.ativo&&escOk(p)).map(p=>`<button class="tile" data-pp="${esc(p.id)}">${lowOf(p)?'<span class="low">sem estoque</span>':''}<div class="pic">${picOf(p)}</div><b>${esc(p.nome)}</b><span class="p money">${R(p.preco)}</span></button>`).join('');
  $('#pTipo').innerHTML=['Consumir na loja','Para viagem'].map(t=>`<button data-pt="${t}" class="${T.tipo===t?'on':''}">${t}</button>`).join('');
  $('#pCli').placeholder='Nome do cliente ou nº da mesa';
@@ -951,10 +951,24 @@ function descModal(){let k=T.dk||'R$';
 $('#pDesc').addEventListener('click',e=>{if(e.target.id==='pDa')gerente('Dar desconto',descModal);if(e.target.id==='pDx'){T.dv=0;T.dm='';renderTicket()}});
 function updTroco(){const el=$('#pTr');if(!el)return;const r=num(T.rec),tot=sum(T.items)-tDesc()+tTaxa();el.textContent=r?(r>=tot?'Troco '+R(r-tot):'Falta '+R(tot-r)):'';el.style.color=r&&r<tot?'var(--bad)':''}
 $('#pTroco').addEventListener('input',e=>{if(e.target.id==='pRec'){T.rec=e.target.value;updTroco()}});
-$('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-pc]');if(b){pCat=b.dataset.pc;renderPdv()}});
+$('#pTabs').addEventListener('click',e=>{if(e.target.closest('[data-avul]'))return avulso();const b=e.target.closest('[data-pc]');if(b){pCat=b.dataset.pc;renderPdv()}});
+/* VENDA AVULSA: um item fora do cardápio (ex.: uma água), com nome e preço digitados na hora */
+function avulso(){const rec=ls.get('avul',[]);let q=1;
+ const draw=()=>{$('#mB').innerHTML=`<div class="top"><h2>➕ Venda avulsa</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">Para vender algo rápido que não está no cardápio, como uma água.</p>
+  ${rec.length?`<label class="f">Usados por último</label><div class="row" style="margin:0;flex-wrap:wrap">${rec.map((r,i)=>`<button class="btn alt" data-avr="${i}" style="flex:none">${esc(r.n)} · ${R(r.p)}</button>`).join('')}</div>`:''}
+  <label class="f">O que é?</label><input id="avN" placeholder="Ex.: Água" maxlength="40">
+  <label class="f">Preço de 1 unidade</label><input id="avP" inputmode="decimal" placeholder="Ex.: 4,00">
+  <label class="f">Quantidade</label><div class="row" style="margin:0;align-items:center"><button class="btn alt" data-avq="-1" style="flex:none;min-width:56px">−</button><b id="avQ" style="font-size:22px;min-width:40px;text-align:center">${q}</b><button class="btn alt" data-avq="1" style="flex:none;min-width:56px">+</button></div>
+  <button class="btn gold" id="avGo" style="width:100%;margin-top:16px;min-height:56px;font-size:18px">Adicionar ao pedido</button>`;open('ovB')};draw();$('#avN').focus();
+ $('#mB').onclick=e=>{const r=e.target.closest('[data-avr]');if(r){const x=rec[+r.dataset.avr];$('#avN').value=x.n;$('#avP').value=br(x.p.toFixed(2));return}
+  const d=e.target.closest('[data-avq]');if(d){q=Math.max(1,q+(+d.dataset.avq));$('#avQ').textContent=q;return}
+  if(e.target.id==='avGo'){const n=$('#avN').value.trim(),pr=num($('#avP').value);if(!n)return toast('Digite o que está vendendo');if(!(pr>0))return toast('Digite o preço');
+   const pv=Math.round(pr*100)/100,via=T.tipo==='Para viagem';pushItem(T.items,{pid:'avulso:'+n.toLowerCase()+':'+pv,nome:n,preco:pv,qty:q,loja:via?0:q,via:via?q:0,ch:'',adds:[],sem:[],obs:'',avulso:1});
+   const nr=[{n,p:pv},...rec.filter(x=>x.n.toLowerCase()!==n.toLowerCase())].slice(0,6);ls.set('avul',nr);
+   $('#mB').onclick=null;close('ovB');renderTicket();toast(`${q}× ${n} adicionado`)}}}
 $('#pTiles').addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b)return;const p=prod(b.dataset.pp);
  if(addsOf(p.cat).length||p.esc?.length||p.ingr)openProd(p.id,'pdv');else{pushItem(T.items,{pid:p.id,nome:p.nome,preco:p.preco,qty:1,loja:T.tipo==='Para viagem'&&!p.soLoja?0:1,via:T.tipo==='Para viagem'&&!p.soLoja?1:0,ch:'',adds:[],sem:[],obs:''});renderTicket();if(p.soLoja&&T.tipo==='Para viagem')toast(p.nome+': só para consumir na loja')}});
-$('#pItems').addEventListener('click',e=>{const ei=e.target.closest('[data-ei]');if(ei)return openProd(T.items[+ei.dataset.ei].pid,'pdv',+ei.dataset.ei);const q=e.target.closest('[data-tq]');if(!q)return;const n=+q.dataset.tq;bump(T.items[n],+q.dataset.d);if(T.items[n].qty<1)T.items.splice(n,1);renderTicket()});
+$('#pItems').addEventListener('click',e=>{const ei=e.target.closest('[data-ei]');if(ei&&String(T.items[+ei.dataset.ei].pid).startsWith('avulso'))return toast('Item avulso: use − e + para mudar a quantidade');if(ei)return openProd(T.items[+ei.dataset.ei].pid,'pdv',+ei.dataset.ei);const q=e.target.closest('[data-tq]');if(!q)return;const n=+q.dataset.tq;bump(T.items[n],+q.dataset.d);if(T.items[n].qty<1)T.items.splice(n,1);renderTicket()});
 $('#pTipo').addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b){T.tipo=b.dataset.pt;T.items.forEach(i=>{norm(i);if(!(i.loja&&i.via)){i.loja=T.tipo==='Para viagem'&&!prod(i.pid)?.soLoja?0:i.qty;i.via=i.qty-i.loja}});renderPdv()}});
 $('#pPag').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b){T.pag=b.dataset.pg;renderPdv()}});
 $('#pClosed').addEventListener('click',e=>{if(e.target.id==='openCxQuick')openCaixa()});
