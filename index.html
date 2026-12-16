@@ -1095,9 +1095,11 @@ function dayReport(c){const r=c.res,{r:d}=collect('dia',new Date(c.aberto)),low=
 
 /* ======================= ESTOQUE ======================= */
 const UN=['un','kg','g','L','pct','cx'];
-function renderEst(){
+let ESTT='pau';
+function renderEst(){const tb=`<div class="rtabs" style="margin:0 0 12px"><button data-estt="pau" class="${ESTT==='pau'?'on':''}">⏸ Pausar itens</button><button data-estt="est" class="${ESTT==='est'?'on':''}">📦 Estoque</button></div>`;
+ if(ESTT==='pau'){$('#stPg').innerHTML=tb+pauHTML();return}
  const low=EST.filter(e=>e.qtd<=e.min);
- $('#stPg').innerHTML=`<p class="hint"><b>Como funciona:</b> cada venda desconta sozinha do estoque, conforme a <b>ficha</b> do produto (em Configurar). Quando chegar mercadoria, toque em <b>Entrada</b>. Uma vez por semana, conte tudo e use <b>Ajustar</b> para corrigir.</p>
+ $('#stPg').innerHTML=tb+`<p class="hint"><b>Como funciona:</b> cada venda desconta sozinha do estoque, conforme a <b>ficha</b> do produto (em Configurar). Quando chegar mercadoria, toque em <b>Entrada</b>. Uma vez por semana, conte tudo e use <b>Ajustar</b> para corrigir.</p>
  ${low.length?`<div class="closed" style="margin:0 0 14px"><span>${low.length} ${low.length>1?'itens precisam':'item precisa'} de reposição: ${low.map(e=>esc(e.nome)).join(', ')}</span></div>`:''}
  <div class="box">${EST.map(e=>`<div class="st"><div><b>${esc(e.nome)}</b>${e.qtd<=0?'<span class="badge zero">acabou</span>':e.qtd<=e.min?'<span class="badge low">repor</span>':''}<small>mínimo ${fq(e.min)} ${esc(e.un)}</small></div>
   <div class="q ${e.qtd<=e.min?'low':''}">${fq(e.qtd)} <small style="display:inline;font-size:15px;font-weight:600">${esc(e.un)}</small></div>
@@ -1109,6 +1111,8 @@ function renderEst(){
  <h2>Últimas movimentações</h2>${MOV.length?`<div class="box" style="overflow-x:auto"><table><thead><tr><th>Quando</th><th>Item</th><th>Tipo</th><th class="n">Qtd</th><th class="n">Valor</th></tr></thead><tbody>${MOV.slice(-25).reverse().map(m=>`<tr><td>${new Date(m.at).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} ${hm(m.at)}</td><td>${esc(m.nome)}</td><td>${m.t==='in'?'Entrada':'Ajuste'}</td><td class="n">${m.q>0?'+':''}${fq(m.q)}</td><td class="n">${m.v?R(m.v):''}</td></tr>`).join('')}</tbody></table></div>`:'<p style="color:var(--mut)">Nada registrado ainda.</p>'}`;
 }
 $('#stPg').addEventListener('click',e=>{
+ {const t=e.target.closest('[data-estt]');if(t){ESTT=t.dataset.estt;return renderEst()}}
+ if(ESTT==='pau'&&e.target.closest('[data-pau],[data-pop]'))return pauClick(e,renderEst);
  const b=e.target.closest('[data-in],[data-aj],[data-ed]');
  if(e.target.id==='nwGo'){const n=$('#nwN').value.trim();if(!n)return toast('Digite o nome do item');EST.push({id:'e'+Date.now().toString(36),nome:n,un:$('#nwU').value,qtd:num($('#nwQ').value),min:num($('#nwM').value)});sv.est();renderEst();toast('Item cadastrado');ev('estoque',`Cadastrou no estoque: ${n}`)}
  if(!b)return;const it=est(b.dataset.in||b.dataset.aj||b.dataset.ed);
@@ -1753,14 +1757,16 @@ const delMode=()=>ls.get('modo','')==='delivery';
 const DEL_OK=['delivery','pausar','estoque'];
 function tabsUI(){const dm=delMode();document.querySelectorAll('#tabs a').forEach(a=>{const t=a.dataset.t;if(!t)return;a.style.display=t==='pausar'?(delMode()?'':'none'):dm&&!DEL_OK.includes(t)?'none':''});
  $('#cxPill').style.display=dm?'none':''}
-function renderPau(){const g=$('#paPg');const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id));
- g.innerHTML=`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender. Nos que têm sabores, dá para pausar <b>só o sabor</b> que acabou.</p>
+function renderPau(){$('#paPg').innerHTML=pauHTML()}
+function pauHTML(){const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id));
+ return`<div style="max-width:780px;margin:0 auto"><h2 style="margin:4px 0 0">Pausar lanches</h2><p style="margin:4px 0 12px;color:var(--mut)">Acabou alguma coisa? Toque para <b>pausar</b>: some do cardápio do site e do balcão na hora. Toque de novo para voltar a vender. Nos que têm sabores, dá para pausar <b>só o sabor</b> que acabou.</p>
  ${cs.map(c=>`<h3 style="margin:16px 0 6px">${esc(c.nome)}</h3><div class="box">${D.prods.filter(p=>p.cat===c.id).map(p=>`<div class="tot" style="align-items:center;min-height:56px"><span style="font-size:17px;${p.ativo?'':'color:var(--mut);text-decoration:line-through'}">${esc(p.nome)}</span>
   <button class="btn ${p.ativo?'alt':'red'}" data-pau="${esc(p.id)}" style="flex:none;min-width:150px;min-height:48px">${p.ativo?'✅ À venda':'⏸ Pausado'}</button></div>${p.ativo&&p.esc?.length&&!/queijo/i.test(p.escT||'Escolha o queijo')?`<div class="popts">${p.esc.map(o=>`<button class="popt ${escOff(p,o)?'off':''}" data-pop="${esc(p.id)}" data-o="${esc(o)}">${escOff(p,o)?'⏸':'✅'} ${esc(o)}</button>`).join('')}</div>`:''}`).join('')}</div>`).join('')}</div>`}
-$('#paPg').addEventListener('click',e=>{const po=e.target.closest('[data-pop]');if(po){const p=prod(po.dataset.pop),o=po.dataset.o;if(!p)return;const off=new Set(p.escOff||[]);off.has(o)?off.delete(o):off.add(o);p.escOff=[...off];sv.menu();
-  ev('cardapio',`${off.has(o)?'Pausou':'Voltou a vender'} ${p.nome}: ${o}`);toast(off.has(o)?`${o} pausado`:`${o} voltou`);return renderPau()}
+function pauClick(e,re){const po=e.target.closest('[data-pop]');if(po){const p=prod(po.dataset.pop),o=po.dataset.o;if(!p)return;const off=new Set(p.escOff||[]);off.has(o)?off.delete(o):off.add(o);p.escOff=[...off];sv.menu();
+  ev('cardapio',`${off.has(o)?'Pausou':'Voltou a vender'} ${p.nome}: ${o}`);toast(off.has(o)?`${o} pausado`:`${o} voltou`);return re()}
  const b=e.target.closest('[data-pau]');if(!b)return;const p=prod(b.dataset.pau);if(!p)return;p.ativo=!p.ativo;sv.menu();
- ev('cardapio',`${p.ativo?'Voltou a vender':'Pausou'} ${p.nome}`);toast(p.ativo?p.nome+' voltou para o cardápio':p.nome+' pausado');renderPau()});
+ ev('cardapio',`${p.ativo?'Voltou a vender':'Pausou'} ${p.nome}`);toast(p.ativo?p.nome+' voltou para o cardápio':p.nome+' pausado');re()}
+$('#paPg').addEventListener('click',e=>pauClick(e,renderPau));
 function onlList(){if(isDel()&&$('#lockScr').hidden)return renderDel();$('#mA').dataset.onl='1';$('#mA').innerHTML=`<div class="top"><h2>🛵 Pedidos do site</h2>${X}</div>`+onlBody();tmrTick();if(!$('#ovA').classList.contains('on'))open('ovA')}
 // pedidos do site separados por dia (hoje, ontem ou outra data)
 let DLH='';
