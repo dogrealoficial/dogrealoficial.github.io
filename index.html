@@ -1814,7 +1814,9 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
  const ab=ls.get('dlAb',true);
  g.innerHTML=`<div style="max-width:780px;margin:0 auto">${delMode()?`<div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;${ab?'':'border-color:var(--bad)'}"><i class="dot ${ab?'ok':''}" style="width:14px;height:14px"></i><b style="font-size:18px;flex:1">${ab?'Aberto para pedidos':'Fechado para pedidos'}</b>
    <button class="btn ${ab?'ghost':'gold'}" id="dlAb" style="flex:none;min-height:50px">${ab?'Fechar para pedidos':'Abrir para pedidos'}</button></div>`:CX?'':'<div class="closed" style="margin-bottom:12px"><span>Caixa fechado: os clientes veem a loja <b>fechada</b>. Abra o caixa para receber pedidos.</span><button id="dlCx">Abrir caixa</button></div>'}
-  <h2 style="margin:4px 0 0">🛵 Pedidos do site</h2>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:4px 0 0;flex:1">🛵 Pedidos do site</h2><button class="btn ${DLCFG?'':'ghost'}" id="dlCfgB" style="flex:none;min-height:46px">⚙️ Configurações${DLCFG?' ▲':''}</button></div>
+  ${onlAutoOn()?'':'<p style="margin:6px 0 0;color:var(--bad);font-weight:700">🤖 O aceite automático está desligado (em ⚙️ Configurações).</p>'}
+  <div id="dlCfg" style="${DLCFG?'':'display:none;'}border:2px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin-top:10px"><h3 style="margin:10px 0 0">⚙️ Configurações do delivery</h3>
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center"><b>⏱️ Contador:</b><small style="color:var(--mut)">🔒 mudar pede a senha do gerente</small>
    <label style="display:flex;align-items:center;gap:6px">prazo de <select id="dlPrazo" style="width:auto;min-height:44px">${[20,25,30,35,40,45,50,60,70,80,90].map(v=>`<option ${v===PRAZO()?'selected':''}>${v}</option>`).join('')}</select> min</label>
    <label style="display:flex;align-items:center;gap:6px">fica vermelho faltando <select id="dlAlerta" style="width:auto;min-height:44px">${[5,10,15,20,25,30].map(v=>`<option ${v===ALERTA()?'selected':''}>${v}</option>`).join('')}</select> min</label></div>
@@ -1824,8 +1826,10 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
    <small style="color:var(--mut);flex-basis:100%">Toca sem parar até aceitar o pedido. Deixe o volume do aparelho no máximo.</small></div>
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><label style="display:flex;align-items:center;gap:10px;font-weight:800"><input type="checkbox" id="dlAuto" ${onlAutoOn()?'checked':''} style="width:26px;height:26px">🤖 Aceitar, imprimir e pôr em preparo sozinho</label><small style="color:var(--mut)">🔒 senha do gerente</small>
    <small style="flex-basis:100%;color:${onlAutoOn()&&onlWhy()?'var(--bad)':'var(--mut)'}">${!onlAutoOn()?'Desligado: cada pedido toca e espera alguém aceitar.':onlWhy()?'⚠ Agora não está aceitando sozinho: '+onlWhy()+'. Os pedidos vão tocar para aceitar na mão.':'Ligado: com tudo certo no estoque e nada pausado, o pedido entra sozinho e já sai impresso. Se algo não bater, ele toca para aceitar na mão.'}</small></div>
-  ${onlBody()}
-  ${delMode()?'<p style="text-align:center;margin:30px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}</div>`;tmrTick()}
+  ${delMode()?'<p style="text-align:center;margin:14px 0 0"><button class="lnk" id="dlSair" style="color:var(--mut)">Tirar este aparelho do modo delivery (gerente)</button></p>':''}
+  <button class="btn ghost" id="dlCfgF" style="width:100%;margin-top:12px">Fechar configurações</button></div>
+  ${onlBody()}</div>`;tmrTick()}
+var DLCFG=false;
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
 const PRAZO=()=>+ls.get('dlPrazo',40),ALERTA=()=>+ls.get('dlAlerta',20);
 function tmrHTML(o,sm){return`<div class="tmr${sm?' sm':''}" data-t0="${o.at}"></div>`}
@@ -1904,6 +1908,7 @@ $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.valu
  if(e.target.id==='dlPrazo'||e.target.id==='dlAlerta'){const t=e.target,id=t.id,v=+t.value,old=id==='dlPrazo'?PRAZO():ALERTA();t.value=old;
   gerente(id==='dlPrazo'?`Mudar o prazo do contador para ${v} min`:`Mudar o aviso vermelho para ${v} min`,()=>{ls.set(id,v);const el=$('#'+id);if(el)el.value=v;tmrTick();ev('contador',`Contador: ${id==='dlPrazo'?'prazo':'aviso vermelho'} de ${old} para ${v} min`);toast('Contador ajustado')})}});
 $('#dlPg').addEventListener('click',e=>{
+ if(e.target.id==='dlCfgB'||e.target.id==='dlCfgF'){DLCFG=e.target.id==='dlCfgB'?!DLCFG:false;renderDel();if(DLCFG)$('#dlCfg').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(e.target.id==='dlSomT'){beep();return toast('Tocando: '+SONS[ls.get('dlSom','campainha')])}
 
  if(e.target.id==='dlAb'){const ab=!ls.get('dlAb',true);ls.set('dlAb',ab);onlStatus();ev('online',ab?'Abriu para pedidos do site':'Fechou para pedidos do site');toast(ab?'Aberto: os clientes já podem pedir':'Fechado: os clientes veem a loja fechada');return renderDel()}
