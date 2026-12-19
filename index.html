@@ -854,7 +854,7 @@ const endTxt=e=>String(e||'').replace(MAPRE,'').trim();
 const endMap=e=>{const m=String(e||'').match(MAPRE);return m?m[1]:''};
 const endHtml=e=>{const u=endMap(e);return esc(endTxt(e))+(u?` <a class="maplink" href="${esc(u)}" target="_blank" rel="noopener">📍 Abrir no mapa</a>`:'')};
 const onlOk=i=>cliP(prod(i.pid))&&!escOff(prod(i.pid),i.ch);
-/* acompanhar o motoboy no mapa (estilo Uber) */
+/* gerente acompanha os motoboys no mapa */
 const gDist=(a,b)=>{const t=Math.PI/180,x=Math.sin((b.la-a.la)*t/2)**2+Math.cos(a.la*t)*Math.cos(b.la*t)*Math.sin((b.lo-a.lo)*t/2)**2;return 2*6371000*Math.asin(Math.sqrt(x))};
 const endLL=e=>{const m=String(e||'').match(/q=(-?\d+\.\d+),(-?\d+\.\d+)/);return m?{la:+m[1],lo:+m[2]}:null};
 function trackMap(g,d){const W=280,H=180,px=(la,lo,z)=>{const n=256*2**z,r=la*Math.PI/180;return[(lo+180)/360*n,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n]};
@@ -863,24 +863,6 @@ function trackMap(g,d){const W=280,H=180,px=(la,lo,z)=>{const n=256*2**z,r=la*Ma
  for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)t+=`<img alt="" src="https://tile.openstreetmap.org/${z}/${tx+i}/${ty+j}.png" style="left:calc(50% + ${R((tx+i)*256-cx)}px);top:calc(50% + ${R((ty+j)*256-cy)}px)">`;
  const mk=(p,c,ic)=>`<b class="tmk ${c}" style="left:calc(50% + ${R(p[0]-cx)}px);top:calc(50% + ${R(p[1]-cy)}px)">${ic}</b>`;
  return`<div class="lmap tmap">${t}${d?`<svg class="tln"><line x1="${R(a[0]-cx)}" y1="${R(a[1]-cy)}" x2="${R(b[0]-cx)}" y2="${R(b[1]-cy)}" stroke="#6b0103" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/></svg>`+mk(b,'dst','🏠'):''}${mk(a,'mot','🛵')}<small>© OpenStreetMap</small></div>`}
-var ETA=null,ETAq=0,ETAr=0,GEOt='';
-async function etaUpd(last){const g=last&&last.gps;if(!g||!g.la)return;let d=last.dest;
- if(!d&&GEOt!==last.id&&(last.end||last.bairro)){GEOt=last.id;try{const q=encodeURIComponent([endTxt(last.end).split(' - CEP')[0],last.bairro].filter(Boolean).join(', '));
-  const r=await fetchT(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&bounded=1&viewbox=${g.lo-0.15},${g.la+0.15},${g.lo+0.15},${g.la-0.15}&q=${q}`,6000);const f=(await r.json())[0];
-  if(f){d={la:+f.lat,lo:+f.lon,ap:1};const l=ls.get('lastOnl',null);if(l&&l.id===last.id){l.dest=d;ls.set('lastOnl',l)}last.dest=d}}catch(e){}}
- if(!d){ETA=null;return onlTrkUI()}
- if(ETA&&ETA.at===g.at&&ETA.id===last.id)return onlTrkUI();
- const st=gDist(g,d);let s=st*(ETAr||0.2),m=st*1.35;
- if(Date.now()-ETAq>25000){ETAq=Date.now();try{const r=await fetchT(`https://router.project-osrm.org/route/v1/driving/${g.lo},${g.la};${d.lo},${d.la}?overview=false`,6000);const rt=((await r.json()).routes||[])[0];if(rt){s=rt.duration*0.85;m=rt.distance;ETAr=s/Math.max(st,30)}}catch(e){}}
- ETA={id:last.id,at:g.at,s,m,st};onlTrkUI()}
-const etaMin=()=>ETA?Math.max(1,Math.round((ETA.s-(Date.now()-ETA.at)/1000)/60)):0;
-function trkH(last){const g=last.gps;
- if(!g||!g.la)return`<div class="trk"><h3>🛵 Saiu para entrega!</h3><p>O motoboy já está a caminho. O mapa aparece aqui assim que o GPS dele conectar.</p></div>`;
- const age=Math.max(0,Math.round((Date.now()-g.at)/1000)),d=last.dest,perto=ETA&&ETA.st<150;
- const tit=perto?'🛵 Chegando!':ETA&&ETA.id===last.id?`🛵 Chega em ~${etaMin()} min`:'🛵 O motoboy está a caminho';
- const km=ETA&&ETA.id===last.id?(ETA.m<1000?Math.round(ETA.m/10)*10+' m':(ETA.m/1000).toFixed(1).replace('.',',')+' km')+' · ':'';
- return`<div class="trk"><h3>${tit}</h3><p>${km}${age>180?`<b style="color:var(--bad)">última posição há ${Math.round(age/60)} min</b> (o sinal do motoboy pode ter caído)`:'atualizado há '+(age<60?age+' s':Math.round(age/60)+' min')}</p>${trackMap(g,d)}${d&&d.ap?'<p>🏠 Posição aproximada do seu endereço</p>':''}</div>`}
-function onlTrkUI(){const l=ls.get('lastOnl',null),el=$('#trk');if(el&&l&&l.st==='saiu')el.innerHTML=trkH(l);onlBar()}
 function renderOnl(){const last=ls.get('lastOnl',null);
  if(!cart.length&&last&&Date.now()-last.at<4*3600000)return renderOnlSt(last);
  const sub=sum(cart),tx=onlTaxa(),tot=sub+tx,bs=bairros(),fech=PUB.aberto===false,ind=cart.filter(i=>!onlOk(i)).length;
@@ -890,7 +872,7 @@ function renderOnl(){const last=ls.get('lastOnl',null);
  <h3 style="margin:18px 0 0">Entrega</h3>
  <label class="f">Seu nome</label><input data-ok="nome" value="${esc(OK.nome)}" autocomplete="name" maxlength="50">
  <label class="f">Telefone (WhatsApp)</label><input data-ok="tel" value="${esc(OK.tel)}" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" maxlength="20">
- ${OK.loc?`<div class="locok"><span>📍 <b>${OK.locAc>60?'Localização aproximada':'Localização enviada'}</b></span><button class="lnk" id="okLocX" style="color:var(--bad)">Tirar</button></div>${locMap(OK.loc)}${OK.locAc>60?`<p style="margin:6px 0 0;font-size:14px;color:var(--bad)">Ficou longe do exato. No iPhone: <b>Ajustes → Privacidade → Serviços de Localização → Safari → ligue “Localização Exata”</b> e toque em <button class="lnk" id="okLoc" style="color:var(--wine);font-weight:800;padding:0">tentar de novo</button>.</p>`:''}`:`<button class="btn alt" id="okLoc" style="width:100%;margin-top:8px;min-height:50px" ${locBusy?'disabled':''}>${locBusy?'Pegando a localização exata…':'📍 Enviar minha localização atual'}</button><small style="display:block;margin-top:4px;color:var(--mut)">Assim você acompanha o motoboy no mapa até a sua porta 🛵</small>`}
+ ${OK.loc?`<div class="locok"><span>📍 <b>${OK.locAc>60?'Localização aproximada':'Localização enviada'}</b></span><button class="lnk" id="okLocX" style="color:var(--bad)">Tirar</button></div>${locMap(OK.loc)}${OK.locAc>60?`<p style="margin:6px 0 0;font-size:14px;color:var(--bad)">Ficou longe do exato. No iPhone: <b>Ajustes → Privacidade → Serviços de Localização → Safari → ligue “Localização Exata”</b> e toque em <button class="lnk" id="okLoc" style="color:var(--wine);font-weight:800;padding:0">tentar de novo</button>.</p>`:''}`:`<button class="btn alt" id="okLoc" style="width:100%;margin-top:8px;min-height:50px" ${locBusy?'disabled':''}>${locBusy?'Pegando a localização exata…':'📍 Enviar minha localização atual'}</button>`}
  <label class="f">CEP <small style="color:var(--mut)">(opcional)</small></label><input data-ok="cep" value="${esc(OK.cep)}" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9">${locMsg?`<p style="margin:4px 0 0;font-size:14px;color:var(--mut)">${esc(locMsg)}</p>`:''}
  <label class="f">Bairro</label>${bs.length?`<select data-ok="bairro"><option value="">Escolha o seu bairro</option>${bs.map(b=>`<option value="${esc(b.n)}" ${OK.bairro===b.n?'selected':''}>${esc(b.n)} · entrega ${+b.t?R(+b.t):'grátis'}</option>`).join('')}</select><p style="margin:4px 0 0;color:var(--mut);font-size:14px">Seu bairro não está na lista? Ainda não entregamos aí.</p>`:`<input data-ok="bairro" value="${esc(OK.bairro)}" maxlength="40">`}
  <label class="f">Rua e número <small class="req">obrigatório</small></label><input data-ok="end" value="${esc(OK.end)}" autocomplete="street-address" placeholder="Ex.: Rua das Flores, 120" maxlength="120">
@@ -908,17 +890,14 @@ function renderOnlSt(last){const st=last.st||'novo',k=OSTEP.indexOf(st),bad=st==
  $('#mCart').innerHTML=`<div class="top"><h2>Seu pedido</h2>${X}</div>
  ${bad?`<div style="text-align:center;padding:18px 4px"><div style="font-size:50px">😕</div><h2 style="margin:6px 0">${st==='recusado'?'A loja não pôde aceitar o seu pedido':'O pedido foi cancelado pela loja'}</h2><p style="margin:0">Se quiser, chame a gente no WhatsApp ou no Instagram.</p></div>`:
  `<div class="osteps">${steps.map(([t,sub],i)=>`<div class="ostep ${i<k?'ok':i===k?'now':''}"><i>${i<k||(i===k&&i===4)?'✓':i+1}</i><div><b>${t}</b>${i===k?`<small>${esc(sub)}</small>`:''}</div></div>`).join('')}</div>`}
- ${st==='saiu'?`<div id="trk">${trkH(last)}</div>`:''}
  <p class="hint" style="margin-top:14px;text-align:center">Total: <b>${R(last.total||0)}</b> · ${esc(last.pag||'')}</p>
  <button class="btn ${st==='entregue'?'gold':'alt'}" id="okNovo" style="width:100%;margin-top:10px">Fazer outro pedido</button>`}
 async function onlCheck(){const last=ls.get('lastOnl',null);if(!last||OFIM.includes(last.st)||Date.now()-last.at>4*3600000)return;
- let chg=false;try{const d=await fsGet('online/'+last.id);if(d.st&&d.st!==last.st){chg=true;last.st=d.st;last.n=d.n||last.n;if(d.st==='entregue')last.fimAt=Date.now();if('vibrate'in navigator)try{navigator.vibrate(200)}catch(e){}}
-  last.gps=d.st==='saiu'&&d.gps&&d.gps.la?d.gps:null;if(!last.dest)last.dest=endLL(d.end);last.end=d.end||'';last.bairro=d.bairro||'';ls.set('lastOnl',last)}catch(e){}
- if(last.st==='saiu'&&last.gps)etaUpd(last);
- onlBar();if($('#ovCart').classList.contains('on')&&!cart.length){if(chg||!$('#trk'))renderOnl();else onlTrkUI()}}
+ try{const d=await fsGet('online/'+last.id);if(d.st&&d.st!==last.st){last.st=d.st;last.n=d.n||last.n;if(d.st==='entregue')last.fimAt=Date.now();ls.set('lastOnl',last);if('vibrate'in navigator)try{navigator.vibrate(200)}catch(e){}}}catch(e){}
+ onlBar();if($('#ovCart').classList.contains('on')&&!cart.length)renderOnl()}
 function onlBar(){let b=$('#onlBar');{const l0=ls.get('lastOnl',null);if(l0&&l0.st==='entregue'&&Date.now()-(l0.fimAt||l0.at)>15*60000)ls.set('lastOnl',null)}const last=ls.get('lastOnl',null),show=location.hash.slice(1)===''&&last&&Date.now()-last.at<4*3600000&&!cart.length;
  if(!b){b=document.createElement('button');b.id='onlBar';b.className='bag';b.onclick=()=>{const l=ls.get('lastOnl',null);if(l&&l.st==='entregue'){ls.set('lastOnl',null);onlBar();return}renderCart();open('ovCart')};$('#v-menu').appendChild(b)}
- b.classList.toggle('on',!!show);b.style.background=show&&last.st==='entregue'?'#1f9d55':'';if(show)b.innerHTML=last.st==='entregue'?`<span>✅ <b>Pedido entregue!</b> Bom apetite 😋</span><span>OK</span>`:`<span>🛵 Seu pedido: <b>${{novo:'enviado',aceito:'aceito',preparo:'em preparo',saiu:'saiu para entrega',recusado:'não aceito',cancelado:'cancelado'}[last.st||'novo']}</b>${last.st==='saiu'&&last.gps&&ETA&&ETA.id===last.id?(ETA.st<150?' · chegando!':' · chega em ~'+etaMin()+' min'):''}</span><span>${last.st==='saiu'&&last.gps?'Ver no mapa':'Ver'}</span>`}
+ b.classList.toggle('on',!!show);b.style.background=show&&last.st==='entregue'?'#1f9d55':'';if(show)b.innerHTML=last.st==='entregue'?`<span>✅ <b>Pedido entregue!</b> Bom apetite 😋</span><span>OK</span>`:`<span>🛵 Seu pedido: <b>${{novo:'enviado',aceito:'aceito',preparo:'em preparo',saiu:'saiu para entrega',recusado:'não aceito',cancelado:'cancelado'}[last.st||'novo']}</b></span><span>Ver</span>`}
 setInterval(()=>{if(location.hash.slice(1)==='')onlCheck()},8000);
 $('#mCart').addEventListener('input',e=>{const k=e.target.dataset.ok;if(!k)return;if(k==='cep'){const f=fmtCep(e.target.value);if(f!==e.target.value)e.target.value=f}OK[k]=e.target.value;ls.set('onlCk',OK);if(k==='cep'){clearTimeout(cepT);cepT=setTimeout(()=>cepBusca(OK.cep),500)}});
 $('#mCart').addEventListener('change',e=>{if(e.target.dataset.ok==='bairro'&&e.target.tagName==='SELECT'){OK.bairro=e.target.value;ls.set('onlCk',OK);renderOnl()}if(e.target.id==='okST'){OK.semTroco=e.target.checked;ls.set('onlCk',OK);renderOnl()}});
@@ -1933,7 +1912,7 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
  const ab=ls.get('dlAb',true);
  g.innerHTML=`<div style="max-width:780px;margin:0 auto">${delMode()?`<div class="box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;${ab?'':'border-color:var(--bad)'}"><i class="dot ${ab?'ok':''}" style="width:14px;height:14px"></i><b style="font-size:18px;flex:1">${ab?'Aberto para pedidos':'Fechado para pedidos'}</b>
    <button class="btn ${ab?'ghost':'gold'}" id="dlAb" style="flex:none;min-height:50px">${ab?'Fechar para pedidos':'Abrir para pedidos'}</button></div>`:CX?'':'<div class="closed" style="margin-bottom:12px"><span>Caixa fechado: os clientes veem a loja <b>fechada</b>. Abra o caixa para receber pedidos.</span><button id="dlCx">Abrir caixa</button></div>'}
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:4px 0 0;flex:1 1 260px;white-space:nowrap">🛵 Pedidos do site</h2><button class="btn alt" id="dlCxB" style="flex:none;min-height:46px">💰 Caixa do delivery</button><button class="btn ${DLCFG?'':'ghost'}" id="dlCfgB" style="flex:none;min-height:46px">⚙️ Configurações${DLCFG?' ▲':''}</button></div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:4px 0 0;flex:1 1 260px;white-space:nowrap">🛵 Pedidos do site</h2><button class="btn alt" id="dlCxB" style="flex:none;min-height:46px">💰 Caixa do delivery</button><button class="btn alt" id="dlMapB" style="flex:none;min-height:46px">📍 Motoboys no mapa</button><button class="btn ${DLCFG?'':'ghost'}" id="dlCfgB" style="flex:none;min-height:46px">⚙️ Configurações${DLCFG?' ▲':''}</button></div>
   ${onlAutoOn()?'':'<p style="margin:6px 0 0;color:var(--bad);font-weight:700">🤖 O aceite automático está desligado (em ⚙️ Configurações).</p>'}
   <div id="dlCfg" style="${DLCFG?'':'display:none;'}border:2px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin-top:10px"><h3 style="margin:10px 0 0">⚙️ Configurações do delivery</h3>
   <div class="box" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center"><b>⏱️ Contador:</b><small style="color:var(--mut)">🔒 mudar pede a senha do gerente</small>
@@ -1949,6 +1928,22 @@ function renderDel(){const g=$('#dlPg');if(!g)return;const on=ls.get('onl',false
   <button class="btn ghost" id="dlCfgF" style="width:100%;margin-top:12px">Fechar configurações</button></div>
   ${onlBody()}</div>`;tmrTick()}
 var DLCFG=false;
+/* 📍 MOTOBOYS NO MAPA (só gerente): mostra onde está cada motoboy com pedido em rota */
+let MPU=null,MPD={},MPT=null;
+function mpOpen(){$('#mA').dataset.onl='';$('#mA').innerHTML=`<div class="top"><h2>📍 Motoboys no mapa</h2>${X}</div><div id="mpIn"><p class="hint">Carregando…</p></div>`;open('ovA');
+ const c=apps.loja;if(!c||!c.F||!clU){$('#mpIn').innerHTML='<p class="hint">Precisa de internet e do aparelho conectado ao painel.</p>';return}
+ if(!MPU)MPU=c.F.onSnapshot(c.F.query(c.F.collection(c.db,'online'),c.F.where('okAt','>=',Date.now()-16*3600000)),snap=>{MPD={};snap.docs.forEach(d=>{const x=d.data();if(x.st==='saiu')MPD[d.id]=x});mpRender()},()=>{mpStop();const el=$('#mpIn');if(el)el.innerHTML='<p class="hint">Não consegui carregar agora. Feche e abra de novo.</p>'});
+ clearInterval(MPT);MPT=setInterval(()=>{if(!$('#mpIn')||!$('#ovA').classList.contains('on'))return mpStop();mpRender()},5000)}
+function mpStop(){if(MPU){MPU();MPU=null}clearInterval(MPT);MPT=null;MPD={}}
+function mpRender(){const el=$('#mpIn');if(!el)return mpStop();const L=Object.entries(MPD).sort((a,b)=>(+a[1].okAt||0)-(+b[1].okAt||0));
+ if(!L.length){el.innerHTML='<p class="hint">Nenhum motoboy em rota agora. Quando ele tocar em <b>Saiu para entrega</b>, aparece aqui.</p>';return}
+ el.innerHTML=L.map(([id,x])=>{const o=ORD.find(y=>y.onlId===id),g=x.gps&&x.gps.la?x.gps:null,d=endLL(x.end),mo=String(x.dev||'').startsWith('mb:')?String(x.dev).slice(3,43):'',
+  age=g?Math.max(0,Math.round((Date.now()-g.at)/1000)):0,ag=age<60?age+' s':Math.round(age/60)+' min';
+  const dist=g&&d?gDist(g,d):null,km=dist==null?'':(dist<1000?Math.round(dist/10)*10+' m':(dist/1000).toFixed(1).replace('.',',')+' km')+' até o cliente';
+  return`<div class="box" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:18px">🛵 ${esc(mo||'Motoboy')}</b><span>${o?'#'+pad(o.n)+' · ':''}${esc(x.nome||'')} · ${esc(x.bairro||'')}</span></div>
+  ${g?`<p style="margin:6px 0 0;color:var(--mut)">${km?km+' · ':''}atualizado há ${ag}${age>180?' <b style="color:var(--bad)">(o app do motoboy pode estar fechado ou sem sinal)</b>':''}</p>${trackMap(g,d)}
+  <a class="btn gold" style="display:flex;justify-content:center;text-decoration:none;margin-top:8px" href="https://www.google.com/maps/search/?api=1&query=${g.la},${g.lo}" target="_blank" rel="noopener">Abrir no Google Maps</a>`
+  :'<p class="hint" style="margin:6px 0 0">Ainda sem GPS deste motoboy. O app dele precisa estar aberto na tela e com a localização permitida.</p>'}</div>`}).join('')}
 // contador regressivo do pedido (como no iFood): começa quando aceita; vermelho quando faltam poucos minutos
 const PRAZO=()=>+ls.get('dlPrazo',40),ALERTA=()=>+ls.get('dlAlerta',20);
 function tmrHTML(o,sm){return`<div class="tmr${sm?' sm':''}" data-t0="${o.at}"></div>`}
@@ -2019,7 +2014,7 @@ const onlClick=async e=>{
 $('#mA').addEventListener('click',e=>{if($('#mA').dataset.onl)onlClick(e)});
 $('#mB').addEventListener('click',e=>{if(e.target.closest('[data-on],[data-orp]')){close('ovB');onlClick(e)}
  const fe=e.target.closest('[data-oe]');if(fe){const o=ORD.find(x=>x.id===fe.dataset.oe);if(!o)return;close('ovB');o.onlSt='entregue';o.entAt=Date.now();sv.ord();syncOrder(o);
-  try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',o.onlId),{st:'entregue',dev:o.moto?'mb:'+o.moto:DEV,okAt:o.entAt}).catch(()=>{})}catch(err){}
+  try{const c=apps.loja;c.F.updateDoc(c.F.doc(c.db,'online',o.onlId),{st:'entregue',dev:o.moto?'mb:'+o.moto:DEV,okAt:o.entAt}).catch(()=>{});c.F.updateDoc(c.F.doc(c.db,'online',o.onlId),{gps:null}).catch(()=>{})}catch(err){}
   ev('online',`Pedido do site #${pad(o.n)} (${o.cli}) finalizado pela loja: entregue`);toast(`#${pad(o.n)} ✅ entregue`);refresh();if($('#ovA').classList.contains('on')&&$('#mA').dataset.onl)onlList()}});
 $('#mA').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}});
 $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.value){DLH=e.target.value;onlList()}
@@ -2029,6 +2024,7 @@ $('#dlPg').addEventListener('change',e=>{if(e.target.id==='dlDia'&&e.target.valu
   gerente(id==='dlPrazo'?`Mudar o prazo do contador para ${v} min`:`Mudar o aviso vermelho para ${v} min`,()=>{ls.set(id,v);const el=$('#'+id);if(el)el.value=v;tmrTick();ev('contador',`Contador: ${id==='dlPrazo'?'prazo':'aviso vermelho'} de ${old} para ${v} min`);toast('Contador ajustado')})}});
 $('#dlPg').addEventListener('click',e=>{
  if(e.target.id==='dlCxB')return dcxModal();
+ if(e.target.id==='dlMapB')return gerente('Ver os motoboys no mapa',mpOpen);
  if(e.target.id==='dlCfgB'||e.target.id==='dlCfgF'){DLCFG=e.target.id==='dlCfgB'?!DLCFG:false;renderDel();if(DLCFG)$('#dlCfg').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(e.target.id==='dlSomT'){beep();return toast('Tocando: '+SONS[ls.get('dlSom','campainha')])}
 
@@ -2257,7 +2253,7 @@ let mbAsk=null;function mbStart(){if(mbUn||!MB||!clU||!apps.loja)return;const c=
  mbUn=c.F.onSnapshot(c.F.query(c.F.collection(c.db,'online'),c.F.where('okAt','>=',Date.now()-16*3600000)),snap=>{MBD={};
   snap.docs.forEach(d=>{const x=d.data();if((+x.at||0)>=ZERO)MBD[d.id]=x});if(mbAsk&&MBD[mbAsk]&&MBD[mbAsk].st!=='aceito'&&MBD[mbAsk].st!=='preparo'&&$('#ovB').classList.contains('on')&&$('#askOk')&&$('#askOk').textContent==='Saiu para entrega'){const x=MBD[mbAsk];mbAsk=null;close('ovB');toast(`O pedido ${x.n?'#'+pad(x.n)+' ':''}de ${x.nome} já foi pego${String(x.dev||'').startsWith('mb:')&&x.dev!=='mb:'+(MB&&MB.nome)?' por '+x.dev.slice(3):''}.`)}if(location.hash==='#motoboy')motoView()},()=>{mbUn=null;setTimeout(mbStart,30000)})}
 setInterval(()=>{if(mbUn){mbStop();mbStart()}},6*3600000);
-/* GPS do motoboy: enquanto ele tem pedido em rota, manda a posição para o cliente acompanhar no mapa */
+/* GPS do motoboy: enquanto ele tem pedido em rota, manda a posição para o gerente acompanhar no mapa */
 var GPSW=null,GPSL=null,GPSE='',GPSS={},GPSK=null;
 const gpsRota=()=>MB?Object.entries(MBD).filter(([,x])=>x.st==='saiu'&&x.dev==='mb:'+MB.nome).map(([id])=>id):[];
 function gpsSync(){if(location.hash==='#motoboy'&&gpsRota().length){if(GPSW===null&&navigator.geolocation){GPSE='';GPSW=navigator.geolocation.watchPosition(gpsPos,gpsErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});gpsWake()}else gpsSend()}else gpsOff()}
@@ -2270,7 +2266,7 @@ function gpsErr(e){GPSE=e.code===1?'neg':'err';gpsInd()}
 function gpsSend(f){if(!GPSL||!clU||!apps.loja)return;const c=apps.loja,now=Date.now();
  gpsRota().forEach(id=>{const s=GPSS[id];if(!f&&s&&(now-s.t<20000||gDist(s,GPSL)<40&&now-s.t<60000))return;GPSS[id]={...GPSL,t:now};
   c.F.updateDoc(c.F.doc(c.db,'online',id),{gps:GPSL}).catch(()=>{delete GPSS[id]})})}
-const gpsIndH=()=>GPSE==='neg'?'<b style="color:var(--bad)">📍 A localização está bloqueada neste celular.</b> O cliente não consegue ver você no mapa. No iPhone: Ajustes → Privacidade → Serviços de Localização → Safari → “Ao Usar o App”.':GPSE?'<b style="color:var(--bad)">📍 Sem sinal de GPS agora.</b> Tentando de novo…':GPSL?'📡 <b>O cliente está vendo você no mapa.</b> Deixe este app <b>aberto na tela</b> até entregar.':'📡 Ligando o GPS para o cliente acompanhar a entrega…';
+const gpsIndH=()=>GPSE==='neg'?'<b style="color:var(--bad)">📍 A localização está bloqueada neste celular.</b> A loja não consegue ver você no mapa. No iPhone: Ajustes → Privacidade → Serviços de Localização → Safari → “Ao Usar o App”.':GPSE?'<b style="color:var(--bad)">📍 Sem sinal de GPS agora.</b> Tentando de novo…':GPSL?'📡 <b>A loja está acompanhando você no mapa.</b> Deixe este app <b>aberto na tela</b> até entregar.':'📡 Ligando o GPS para a loja acompanhar a entrega…';
 function gpsInd(){const el=$('#gpsInd');if(el)el.innerHTML=gpsIndH()}
 function mbRotas(x){const u=endMap(x.end),q=u?u.split('q=')[1]:'',addr=[endTxt(x.end),x.bairro].filter(Boolean).join(', ');
  return{gm:'https://www.google.com/maps/dir/?api=1&destination='+(q||encodeURIComponent(addr))+'&travelmode=driving',wz:q?'https://waze.com/ul?ll='+q+'&navigate=yes':'https://waze.com/ul?q='+encodeURIComponent(addr)+'&navigate=yes'}}
