@@ -942,7 +942,8 @@ $('#mCart').addEventListener('click',async e=>{
 /* ======================= BALCÃO ======================= */
 let T={items:[],tipo:'Consumir na loja',cli:'',end:'',pag:'Pix',rec:''},pCat=null;
 const todayOrders=()=>ORD.filter(o=>dkey(o.at)===dkey(Date.now()));
-const nextNum=on=>todayOrders().filter(o=>!!o.online===!!on).reduce((m,o)=>Math.max(m,o.n),0)+1;
+// balcão: pedido cancelado não conta, então o número dele é reaproveitado pelo próximo (sequência sem buracos)
+const nextNum=on=>todayOrders().filter(o=>!!o.online===!!on&&(on||!o.cancel)).reduce((m,o)=>Math.max(m,o.n),0)+1;
 const lowOf=p=>Object.entries(p.usa||{}).some(([id,q])=>{const e=est(id);return e&&q>0&&e.qtd<q});
 function renderPdv(){
  const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id&&p.ativo));if(!cs.find(c=>c.id===pCat))pCat=cs[0]?.id;
