@@ -1377,17 +1377,34 @@ const SVC=['000018f0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805
 function prUI(){const dm=delMode(),two=!dm&&ls.get('onl',false);$('#prDot').className='dot '+(bt.ch?'ok':'');
  $('#prTxt').textContent=two?'🖨 Balcão':(dm?'Impressora delivery':'Impressora')+(bt.ch?' conectada':': conectar');
  const d=$('#prBtnD');if(d){d.style.display=two?'':'none';$('#prDotD').className='dot '+(btD.ch?'ok':'')}}
+// liga no aparelho já escolhido (sem abrir a lista); guarda o id para reconectar sozinho
+async function prAttach(bt){
+ if(bt.onDis)bt.dev.removeEventListener('gattserverdisconnected',bt.onDis);
+ bt.onDis=()=>{bt.ch=null;prUI();if(!document.hidden)setTimeout(()=>prAuto(bt),1500)};
+ bt.dev.addEventListener('gattserverdisconnected',bt.onDis);
+ const gs=bt.dev.gatt.connected?bt.dev.gatt:await bt.dev.gatt.connect();bt.ch=null;
+ for(const s of await gs.getPrimaryServices()){for(const c of await s.getCharacteristics()){if(c.properties.write||c.properties.writeWithoutResponse){bt.ch=c;break}}if(bt.ch)break}
+ if(!bt.ch)throw new Error('sem canal');
+ ls.set(bt===btD?'prIdD':'prId',bt.dev.id);prUI();return true}
+// reconexão silenciosa (voltar ao app, antes de imprimir, queda do Bluetooth)
+async function prAuto(bt){if(bt.ch||bt.busy)return!!bt.ch;bt.busy=true;
+ try{if(!bt.dev&&navigator.bluetooth&&navigator.bluetooth.getDevices){const id=ls.get(bt===btD?'prIdD':'prId',null);
+   if(id){const l=await navigator.bluetooth.getDevices();bt.dev=l.find(d=>d.id===id)||null}}
+  if(!bt.dev)return false;
+  for(let i=0;i<3;i++){try{await prAttach(bt);return true}catch(e){await new Promise(r=>setTimeout(r,800))}}
+  return false}catch(e){return false}finally{bt.busy=false}}
 async function connectPrinter(k){const bt=PR(k),nm=bt===btD||delMode()?'Impressora do delivery':'Impressora do balcão';
  if(!navigator.bluetooth){btHelp();return false}
+ if(!bt.pick){if(await prAuto(bt)){toast(nm+' conectada');return true}if(bt.dev){bt.dev=null;bt.pick=true;toast('Não achei a impressora. Ligue-a e toque de novo para procurar.');return false}}
+ bt.pick=false;
  try{
-  if(!bt.dev)bt.dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
-  bt.dev.addEventListener('gattserverdisconnected',()=>{bt.ch=null;prUI()},{once:true});
-  const gs=await bt.dev.gatt.connect();bt.ch=null;
-  for(const s of await gs.getPrimaryServices()){for(const c of await s.getCharacteristics()){if(c.properties.write||c.properties.writeWithoutResponse){bt.ch=c;break}}if(bt.ch)break}
-  if(!bt.ch)throw new Error('sem canal');prUI();toast(nm+' conectada');return true;
- }catch(e){bt.dev=null;bt.ch=null;prUI();if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');return false}
+  bt.dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+  await prAttach(bt);toast(nm+' conectada');return true;
+ }catch(e){bt.ch=null;prUI();if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');return false}
 }
-const prTap=k=>{const bt=PR(k);if(bt.ch)ask('Desconectar esta impressora?','Desconectar',()=>{bt.dev.gatt.disconnect();bt.dev=null;bt.ch=null;prUI()});else connectPrinter(k)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{prAuto(bt);prAuto(btD)},400)});
+setTimeout(()=>{prAuto(bt);prAuto(btD)},1500);
+const prTap=k=>{const bt=PR(k);if(bt.ch)ask('Desconectar esta impressora?','Desconectar',()=>{const d=bt.dev;bt.dev=null;bt.ch=null;ls.set(bt===btD?'prIdD':'prId',null);try{d.removeEventListener('gattserverdisconnected',bt.onDis);bt.onDis=null;d.gatt.disconnect()}catch(e){}prUI()});else connectPrinter(k)};
 $('#prBtn').onclick=()=>prTap('b');$('#prBtnD').onclick=()=>prTap('d');
 function btHelp(){
  $('#mB').innerHTML=`<div class="top"><h2>Este navegador não acessa impressora Bluetooth</h2>${X}</div>
@@ -1424,7 +1441,7 @@ function escpos(lines){
   b.push(0x1b,0x61,c?1:0,0x1b,0x45,bo?1:0,0x1d,0x21,bo&&c?0x11:(bo?0x01:0));for(const ch of plain(l))b.push(ch.charCodeAt(0)&0x7f);b.push(0x0a)});
  b.push(0x1b,0x61,0,0x1d,0x21,0,0x1b,0x45,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
 async function printLines(lines,copies,k){const bt=PR(k);
- if(!bt.ch)throw new Error('desconectada');const data=escpos(lines),N=100;
+ if(!bt.ch)await prAuto(bt);if(!bt.ch)throw new Error('desconectada');const data=escpos(lines),N=100;
  for(let k=0;k<copies;k++)for(let i=0;i<data.length;i+=N){const part=data.slice(i,i+N);
   bt.ch.properties.writeWithoutResponse?await bt.ch.writeValueWithoutResponse(part):await bt.ch.writeValue(part);await new Promise(r=>setTimeout(r,25))}}
 function paperHTML(lines){const w=W();let h='';
@@ -1593,9 +1610,7 @@ function lockDraw(f){const L=$('#lockScr');L.hidden=false;document.querySelector
     toast(x.until>Date.now()?'5 erros: espere 1 minuto':'Senha errada');ev('pinErrado',`Senha errada ao tentar entrar como ${f.nome}`)}}}}
 $('#lockIn').addEventListener('click',e=>{const b=e.target.closest('[data-lf]');if(b)return lockDraw(FUNCS.find(x=>x.id===b.dataset.lf));
  const k=e.target.closest('[data-lk]');if(k)return $('#lockIn').onkey(k.dataset.lk);if(e.target.closest('[data-lback]'))lockDraw()});
-// ao abrir o sistema, ninguém está logado; ao voltar depois de 3 minutos fora, pede de novo
-if(FN){FN=null;ls.set('fn',null)}
-let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(FN&&hidAt&&Date.now()-hidAt>3*60000){ev('saiu',`${FN.nome} saiu (o aparelho ficou parado)`);FN=null;ls.set('fn',null);fnPill();route()}});
+// quem entrou continua logado (mesmo saindo do app ou reabrindo); só sai pelo botão Sair / Trocar funcionário
 function pickFn(then){
  if(!FUNCS.length){$('#mF').innerHTML=`<div class="top"><h2>Nenhum funcionário cadastrado</h2>${X}</div><p>Cadastre em <b>Configurar → Funcionários</b>.</p>`;return open('ovF')}
  $('#mF').innerHTML=`<div class="top"><h2>Quem vai usar o caixa?</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">Toque no seu nome e digite a sua senha.</p>
@@ -2254,7 +2269,7 @@ function gerPick(motivo,cb){
 const gOk=()=>isG()||Date.now()-gUnlock<5*60000;
 /* modo gerente: sai sozinho depois de 10 minutos sem tocar na tela */
 let gAct=Date.now();['pointerdown','keydown'].forEach(t=>document.addEventListener(t,()=>{gAct=Date.now()},true));
-setInterval(()=>{if(isG()&&Date.now()-gAct>10*60000){ev('saiu',`${FN.nome} (gerente) saiu: 10 minutos sem uso`);FN=null;ls.set('fn',null);fnPill();syncLoja();route();toast('Modo gerente fechado por falta de uso')}},20000);
+
 async function hashPin(pin,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dogreal:'+salt+':'+pin));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function pinPad(title,sub,len,cb,extra){let pin='',busy=false;
  $('#mF').innerHTML=`<div class="top"><h2>${esc(title)}</h2>${X}</div>${sub?`<p style="text-align:center;margin:10px 0 0">${esc(sub)}</p>`:''}<div class="pins" id="pins"></div>
