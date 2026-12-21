@@ -1376,39 +1376,73 @@ const bt={dev:null,ch:null},btD={dev:null,ch:null};
 const PR=k=>k==='d'&&!delMode()?btD:bt;
 const SVC=['000018f0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','0000ff00-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ae30-0000-1000-8000-00805f9b34fb','0000ff80-0000-1000-8000-00805f9b34fb'];
 function prUI(){const dm=delMode(),two=!dm&&ls.get('onl',false);$('#prDot').className='dot '+(bt.ch?'ok':'');
- $('#prTxt').textContent=two?'🖨 Balcão':(dm?'Impressora delivery':'Impressora')+(bt.ch?' conectada':': conectar');
+ $('#prTxt').textContent=two?'🖨 Balcão':(dm?'Impressora delivery':'Impressora')+(bt.ch?' conectada':bt.pr?': reconectando…':': conectar');
  const d=$('#prBtnD');if(d){d.style.display=two?'':'none';$('#prDotD').className='dot '+(btD.ch?'ok':'')}}
-// liga no aparelho já escolhido (sem abrir a lista); guarda o id para reconectar sozinho
-async function prAttach(bt){
- if(bt.onDis)bt.dev.removeEventListener('gattserverdisconnected',bt.onDis);
- bt.onDis=()=>{bt.ch=null;prUI();if(!document.hidden)setTimeout(()=>prAuto(bt),1500)};
- bt.dev.addEventListener('gattserverdisconnected',bt.onDis);
- const gs=bt.dev.gatt.connected?bt.dev.gatt:await bt.dev.gatt.connect();bt.ch=null;
- for(const s of await gs.getPrimaryServices()){for(const c of await s.getCharacteristics()){if(c.properties.write||c.properties.writeWithoutResponse){bt.ch=c;break}}if(bt.ch)break}
- if(!bt.ch)throw new Error('sem canal');
- ls.set(bt===btD?'prIdD':'prId',bt.dev.id);prUI();return true}
-// reconexão silenciosa (voltar ao app, antes de imprimir, queda do Bluetooth)
-async function prAuto(bt){if(bt.ch||bt.busy)return!!bt.ch;bt.busy=true;
- try{if(!bt.dev&&navigator.bluetooth&&navigator.bluetooth.getDevices){const id=ls.get(bt===btD?'prIdD':'prId',null);
-   if(id){const l=await navigator.bluetooth.getDevices();bt.dev=l.find(d=>d.id===id)||null}}
-  if(!bt.dev)return false;
-  for(let i=0;i<3;i++){try{await prAttach(bt);return true}catch(e){await new Promise(r=>setTimeout(r,800))}}
-  return false}catch(e){return false}finally{bt.busy=false}}
+// ---- conexão: lembra a última impressora, reconecta sozinha e só pede a lista quando não tem jeito ----
+const prK=bt=>bt===btD?'D':'';
+const prSleep=ms=>new Promise(r=>setTimeout(r,ms));
+const prTimeout=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('tempo')),ms))]);
+// conexão de verdade = canal de escrita + GATT ligado (o canal pode ficar "velho" se o evento de queda se perder)
+const prOK=bt=>{if(bt.ch&&!(bt.dev&&bt.dev.gatt&&bt.dev.gatt.connected)){bt.ch=null;prUI()}return!!bt.ch};
+function prSave(bt){ls.set('prId'+prK(bt),bt.dev.id||null);if(bt.dev.name)ls.set('prNm'+prK(bt),bt.dev.name)}
+function prForget(bt){ls.set('prId'+prK(bt),null);ls.set('prNm'+prK(bt),null)}
+function prWatchStop(bt){if(bt.wAbort){try{bt.wAbort.abort()}catch(e){}bt.wAbort=null}}
+// liga no aparelho já autorizado (sem abrir a lista)
+async function prAttach(bt){const dev=bt.dev;
+ if(bt.onDis)dev.removeEventListener('gattserverdisconnected',bt.onDis);
+ bt.onDis=()=>{if(bt.dev!==dev)return;bt.ch=null;prUI();prRetry(bt)};
+ dev.addEventListener('gattserverdisconnected',bt.onDis);
+ const gs=dev.gatt.connected?dev.gatt:await prTimeout(dev.gatt.connect(),10000);let ch=null;
+ for(const s of await gs.getPrimaryServices()){for(const c of await s.getCharacteristics()){if(c.properties.write||c.properties.writeWithoutResponse){ch=c;break}}if(ch)break}
+ if(!ch){try{dev.gatt.disconnect()}catch(e){}throw new Error('sem canal')}
+ bt.ch=ch;bt.tries=0;bt.off=false;prWatchStop(bt);prSave(bt);prUI();return true}
+// recupera a impressora autorizada antes (getDevices), pelo id salvo ou, se mudar, pelo nome
+async function prFind(bt){if(bt.dev)return bt.dev;
+ if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return null;
+ const id=ls.get('prId'+prK(bt),null),nm=ls.get('prNm'+prK(bt),null);if(!id&&!nm)return null;
+ const l=await navigator.bluetooth.getDevices();const other=prK(bt)?bt:btD;
+ const d=l.find(x=>id&&x.id===id)||l.find(x=>nm&&x.name===nm&&!(other.dev&&other.dev.id===x.id))||null;
+ if(d)bt.dev=d;return d}
+// reconexão silenciosa; chamadas ao mesmo tempo esperam a mesma tentativa (nada em dobro)
+function prAuto(bt,quick){if(prOK(bt))return Promise.resolve(true);if(bt.off||!navigator.bluetooth)return Promise.resolve(false);
+ if(bt.pr)return bt.pr;
+ bt.pr=(async()=>{await 0;try{
+   if(!await prFind(bt))return false;
+   for(let i=0;i<(quick?1:3);i++){try{return await prAttach(bt)}catch(e){if(!quick)await prSleep(700*(i+1))}}
+   prWatch(bt);return false}
+  catch(e){return false}finally{bt.pr=null;prUI()}})();
+ prUI();return bt.pr}
+// impressora fora de alcance/desligada: espera ela anunciar e conecta assim que aparecer
+function prWatch(bt){const dev=bt.dev;if(!dev||!dev.watchAdvertisements||bt.wAbort)return;
+ try{const ac=new AbortController();bt.wAbort=ac;
+  dev.addEventListener('advertisementreceived',()=>{prWatchStop(bt);prAuto(bt)},{once:true,signal:ac.signal});
+  dev.watchAdvertisements({signal:ac.signal}).catch(()=>{if(bt.wAbort===ac)bt.wAbort=null})}catch(e){bt.wAbort=null}}
+// depois de uma queda: tenta de novo com intervalos crescentes (1s, 2s, 4s… até 30s)
+function prRetry(bt){if(bt.off||bt.rt)return;const t=Math.min(30000,1000*2**Math.min(bt.tries||0,5));bt.tries=(bt.tries||0)+1;
+ bt.rt=setTimeout(async()=>{bt.rt=null;if(bt.off||prOK(bt))return;if(document.hidden){bt.tries=0;return}if(!await prAuto(bt))prRetry(bt)},t)}
+const prWake=()=>{if(document.hidden)return;[bt,btD].forEach(b=>{b.tries=0;prAuto(b)})};
+document.addEventListener('visibilitychange',prWake);addEventListener('pageshow',prWake);addEventListener('focus',prWake);addEventListener('online',prWake);
+setTimeout(prWake,0);setTimeout(prWake,1500);
+// toque do usuário: tenta recuperar; a lista de impressoras só abre se não deu
 async function connectPrinter(k){const bt=PR(k),nm=bt===btD||delMode()?'Impressora do delivery':'Impressora do balcão';
  if(!navigator.bluetooth){btHelp();return false}
- if(!bt.pick){if(await prAuto(bt)){toast(nm+' conectada');return true}if(bt.dev){bt.dev=null;bt.pick=true;toast('Não achei a impressora. Ligue-a e toque de novo para procurar.');return false}}
- const kNm=bt===btD?'prNmD':'prNm',nmSalvo=bt.pick?null:ls.get(kNm,null);bt.pick=false;
- try{
-  // depois de atualizar a página o navegador exige escolher de novo: a lista já vem só com a impressora de sempre
-  try{bt.dev=await navigator.bluetooth.requestDevice(nmSalvo?{filters:[{name:nmSalvo}],optionalServices:SVC}:{acceptAllDevices:true,optionalServices:SVC})}
+ if(prOK(bt))return true;
+ bt.off=false;const t0=Date.now();
+ if(!bt.pick){if(await prAuto(bt,true)){toast(nm+' conectada');return true}
+  // passou muito tempo: o navegador não deixa mais abrir a lista neste toque
+  if(Date.now()-t0>4000){bt.pick=true;toast('Não achei a impressora. Ligue-a e toque de novo.');return false}}
+ const nmSalvo=bt.pick?null:ls.get('prNm'+prK(bt),null);bt.pick=false;
+ try{let dev;
+  try{dev=await navigator.bluetooth.requestDevice(nmSalvo?{filters:[{name:nmSalvo}],optionalServices:SVC}:{acceptAllDevices:true,optionalServices:SVC})}
   catch(e){if(nmSalvo&&e.name==='NotFoundError')bt.pick=true;throw e}
-  if(bt.dev.name)ls.set(kNm,bt.dev.name);
-  await prAttach(bt);toast(nm+' conectada');return true;
- }catch(e){bt.ch=null;prUI();if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');else if(bt.pick)toast('Toque de novo para ver todas as impressoras.');return false}
+  if(bt.dev&&bt.dev!==dev){prWatchStop(bt);try{bt.dev.removeEventListener('gattserverdisconnected',bt.onDis)}catch(e){}}
+  bt.dev=dev;await prAttach(bt);toast(nm+' conectada');return true;
+ }catch(e){bt.ch=null;prUI();
+  if(e.name==='SecurityError'){bt.pick=true;toast('Toque de novo para escolher a impressora.')}
+  else if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');
+  else if(bt.pick)toast('Toque de novo para ver todas as impressoras.');return false}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{prAuto(bt);prAuto(btD)},400)});
-setTimeout(()=>{prAuto(bt);prAuto(btD)},1500);
-const prTap=k=>{const bt=PR(k);if(bt.ch)ask('Desconectar esta impressora?','Desconectar',()=>{const d=bt.dev;bt.dev=null;bt.ch=null;ls.set(bt===btD?'prIdD':'prId',null);try{d.removeEventListener('gattserverdisconnected',bt.onDis);bt.onDis=null;d.gatt.disconnect()}catch(e){}prUI()});else connectPrinter(k)};
+const prTap=k=>{const bt=PR(k);if(prOK(bt))ask('Desconectar esta impressora?','Desconectar',()=>{const d=bt.dev;bt.off=true;clearTimeout(bt.rt);bt.rt=null;prWatchStop(bt);bt.dev=null;bt.ch=null;prForget(bt);try{d.removeEventListener('gattserverdisconnected',bt.onDis);bt.onDis=null;d.gatt.disconnect()}catch(e){}prUI()});else connectPrinter(k)};
 $('#prBtn').onclick=()=>prTap('b');$('#prBtnD').onclick=()=>prTap('d');
 function btHelp(){
  $('#mB').innerHTML=`<div class="top"><h2>Este navegador não acessa impressora Bluetooth</h2>${X}</div>
@@ -1444,10 +1478,25 @@ function escpos(lines){
  lines.forEach(l=>{let c=false,bo=false;while(/^@[CB]/.test(l)){l[1]==='C'?c=true:bo=true;l=l.slice(2)}
   b.push(0x1b,0x61,c?1:0,0x1b,0x45,bo?1:0,0x1d,0x21,bo&&c?0x11:(bo?0x01:0));for(const ch of plain(l))b.push(ch.charCodeAt(0)&0x7f);b.push(0x0a)});
  b.push(0x1b,0x61,0,0x1d,0x21,0,0x1b,0x45,0,0x0a,0x0a,0x0a,0x1d,0x56,0x42,0x00);return new Uint8Array(b)}
-async function printLines(lines,copies,k){const bt=PR(k);
- if(!bt.ch)await prAuto(bt);if(!bt.ch)throw new Error('desconectada');const data=escpos(lines),N=100;
- for(let k=0;k<copies;k++)for(let i=0;i<data.length;i+=N){const part=data.slice(i,i+N);
-  bt.ch.properties.writeWithoutResponse?await bt.ch.writeValueWithoutResponse(part):await bt.ch.writeValue(part);await new Promise(r=>setTimeout(r,25))}}
+// fila por impressora: uma impressão por vez; o mesmo cupom pedido de novo enquanto está na fila
+// (ou nos 3s seguintes, ex.: toque duplo) não sai em dobro
+async function printLines(lines,copies,k){const bt=PR(k),data=escpos(lines),n=Math.max(1,+copies||1);
+ const key=n+':'+data.length+':'+data.reduce((h,x)=>(h*31+x)>>>0,7);
+ bt.jobs=bt.jobs||{};const j=bt.jobs[key];if(j&&(j.p||Date.now()-j.t<3000))return j.p||undefined;
+ const job={t:Date.now()};bt.jobs[key]=job;
+ job.p=(bt.q=(bt.q||Promise.resolve()).catch(()=>{}).then(()=>prSend(bt,data,n))).finally(()=>{job.p=null;job.t=Date.now()});
+ job.p.catch(()=>{delete bt.jobs[key]});
+ return job.p}
+async function prSend(bt,data,n){const N=100;
+ // confere a conexão antes de cada impressão e reconecta se precisar
+ if(!prOK(bt)&&!await prAuto(bt))throw new Error('desconectada');
+ let sent=false,retried=false;
+ for(let c=0;c<n;c++)for(let i=0;i<data.length;i+=N){const part=data.slice(i,i+N);
+  try{const ch=bt.ch;ch.properties.writeWithoutResponse?await ch.writeValueWithoutResponse(part):await ch.writeValue(part)}
+  catch(e){// caiu antes de mandar qualquer byte: reconecta e começa de novo (não duplica nada)
+   if(!sent&&!retried){retried=true;bt.ch=null;if(await prAuto(bt)){i-=N;continue}}
+   bt.ch=null;prUI();prRetry(bt);throw e}
+  sent=true;await prSleep(25)}}
 function paperHTML(lines){const w=W();let h='';
  lines.forEach(l=>{let c=false,b=false;while(/^@[CB]/.test(l)){l[1]==='C'?c=true:b=true;l=l.slice(2)}
   const big=b&&c,cols=big?w/2:w;
