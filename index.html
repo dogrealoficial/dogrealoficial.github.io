@@ -1397,11 +1397,14 @@ async function prAuto(bt){if(bt.ch||bt.busy)return!!bt.ch;bt.busy=true;
 async function connectPrinter(k){const bt=PR(k),nm=bt===btD||delMode()?'Impressora do delivery':'Impressora do balcão';
  if(!navigator.bluetooth){btHelp();return false}
  if(!bt.pick){if(await prAuto(bt)){toast(nm+' conectada');return true}if(bt.dev){bt.dev=null;bt.pick=true;toast('Não achei a impressora. Ligue-a e toque de novo para procurar.');return false}}
- bt.pick=false;
+ const kNm=bt===btD?'prNmD':'prNm',nmSalvo=bt.pick?null:ls.get(kNm,null);bt.pick=false;
  try{
-  bt.dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+  // depois de atualizar a página o navegador exige escolher de novo: a lista já vem só com a impressora de sempre
+  try{bt.dev=await navigator.bluetooth.requestDevice(nmSalvo?{filters:[{name:nmSalvo}],optionalServices:SVC}:{acceptAllDevices:true,optionalServices:SVC})}
+  catch(e){if(nmSalvo&&e.name==='NotFoundError')bt.pick=true;throw e}
+  if(bt.dev.name)ls.set(kNm,bt.dev.name);
   await prAttach(bt);toast(nm+' conectada');return true;
- }catch(e){bt.ch=null;prUI();if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');return false}
+ }catch(e){bt.ch=null;prUI();if(e.name!=='NotFoundError')toast('Não conectou: a impressora está ligada e perto?');else if(bt.pick)toast('Toque de novo para ver todas as impressoras.');return false}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{prAuto(bt);prAuto(btD)},400)});
 setTimeout(()=>{prAuto(bt);prAuto(btD)},1500);
