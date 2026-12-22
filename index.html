@@ -373,7 +373,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <div class="l"><div class="ptabs" id="pTabs"></div><div class="tiles" id="pTiles"></div></div>
     <aside class="r">
       <div class="tk">
-        <h2><span>Pedido <span id="pNum"></span></span><small id="pHora"></small></h2>
+        <h2><span>Pedido <button id="pNumBtn" title="Mudar a senha" aria-label="Mudar a senha" style="background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap"><span id="pNum"></span> <span style="font-size:.7em;opacity:.7">✏️</span></button></span><small id="pHora"></small></h2>
         <div class="seg" id="pTipo" style="margin-top:10px"></div>
         <input id="pCli" placeholder="Nome do cliente ou nº da mesa" style="margin-top:8px" autocomplete="off">
         <div id="pClosed"></div>
@@ -2437,7 +2437,9 @@ guard('#mA [data-cn]','Cancelar pedido');
 guard('#stPg [data-aj]','Ajustar o estoque');guard('#stPg [data-ed]','Editar item do estoque');guard('#stPg #nwGo','Cadastrar item no estoque');
 guard('#zerar','Zerar as vendas');guard('#clOff','Desligar o painel');
 let ADT='cardapio';
-$('#snCfg').onclick=()=>snModal();setTimeout(snInfo,0);
+$('#snCfg').onclick=()=>snModal();
+// funcionário também pode ajustar a senha do balcão: toque no número do pedido (fica registrado quem mudou)
+$('#pNumBtn').onclick=()=>{if(needFn())return;snModal()};setTimeout(snInfo,0);
 $('#admTabs').onclick=e=>{const b=e.target.closest('[data-at]');if(!b)return;ADT=b.dataset.at;admTab()};
 function admTab(){document.querySelectorAll('#admTabs [data-at]').forEach(x=>x.classList.toggle('on',x.dataset.at===ADT));document.querySelectorAll('#admMain [data-ap]').forEach(x=>x.hidden=x.dataset.ap!==ADT);$('#s-admin').scrollTop=0}
 function admView(){
