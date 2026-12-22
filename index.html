@@ -453,6 +453,12 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <div><label class="f">Endereço</label><input data-l="end"></div>
       <div><label class="f">Instagram</label><input data-l="insta" placeholder="@dogreal"></div>
     </div>
+    <h2>Numeração das senhas</h2>
+    <div class="box">
+      <p style="margin-top:0">Balcão e delivery usam <b>uma sequência só</b>, igual em todos os aparelhos. Aqui você escolhe por qual número os próximos pedidos começam.</p>
+      <p id="snInfo" style="margin:0"></p>
+      <div class="row"><button class="btn gold" id="snCfg">Configurar numeração das senhas</button></div>
+    </div>
     <h2>Cópia de segurança</h2>
     <div class="box">
       <p style="margin-top:0">Todo dia, ao <b>fechar o caixa</b>, o sistema gera um <b>arquivo de segurança</b> com tudo (vendas, caixa, estoque e cardápio) para você mandar no WhatsApp. Cada arquivo tem o histórico completo: <b>guarde sempre o último</b>. Se o aparelho quebrar ou perder os dados, é só restaurar com ele.</p>
@@ -790,7 +796,7 @@ $('#mCart').addEventListener('click',e=>{
  const q=e.target.closest('[data-cq]');if(q){const n=+q.dataset.cq;bump(cart[n],+q.dataset.d);if(cart[n].qty<1)cart.splice(n,1);ls.set('cart',cart);renderBag();renderCart()}
  const t=e.target.closest('[data-ckt]');if(t){ck[t.dataset.ckt]=t.dataset.v;ls.set('ck',ck);renderCart()}
  if(e.target.id==='ckPrint')finishPrint(cartS());
- if(e.target.id==='ckSave'){const o=finish(cartS());if(o)toast('Pedido #'+pad(o.n)+' registrado')}
+ if(e.target.id==='ckSave')finishN(cartS()).then(o=>{if(o)toast('Pedido #'+pad(o.n)+' registrado')})
 });
 
 
@@ -942,8 +948,62 @@ $('#mCart').addEventListener('click',async e=>{
 /* ======================= BALCÃO ======================= */
 let T={items:[],tipo:'Consumir na loja',cli:'',end:'',pag:'Pix',rec:''},pCat=null;
 const todayOrders=()=>ORD.filter(o=>dkey(o.at)===dkey(Date.now()));
-// balcão: pedido cancelado não conta, então o número dele é reaproveitado pelo próximo (sequência sem buracos)
-const nextNum=on=>todayOrders().filter(o=>!!o.online===!!on&&(on||!o.cancel)).reduce((m,o)=>Math.max(m,o.n),0)+1;
+/* ======================= NUMERAÇÃO DAS SENHAS =======================
+ Uma sequência só para balcão e delivery, igual em todos os aparelhos (documento config/senha no painel).
+ Cada número é reservado numa transação do Firebase: dois pedidos ao mesmo tempo nunca pegam o mesmo.
+ {ult: última senha usada, dia, fixo: valor posto à mão (não zera na virada do dia antes do próximo pedido), auto: começa do 1 todo dia}
+ Sem painel ou sem internet, usa a cópia local e, quando volta, o painel continua a partir do maior número usado. */
+let SNUM=ls.get('snum',null);
+const snBase=d=>!d?0:(d.auto!==false&&d.dia!==dkey(Date.now())&&!d.fixo)?0:(+d.ult||0);
+// antes de existir a sequência: continua do maior número de hoje (pedido de balcão cancelado não conta)
+const snLocalMax=()=>todayOrders().reduce((m,o)=>Math.max(m,o.cancel&&!o.online?0:+o.n||0),0);
+const snCur=()=>SNUM||{ult:snLocalMax(),dia:dkey(Date.now())};
+const nextNum=()=>snBase(snCur())+1; // só para mostrar a próxima senha
+function snSet(d){SNUM={ult:+d.ult||0,dia:d.dia,fixo:!!d.fixo,auto:d.auto!==false};ls.set('snum',SNUM);
+ const pn=$('#pNum');if(pn)pn.textContent='#'+pad(nextNum());snInfo()}
+function snInfo(){const el=$('#snInfo');if(el){const b=snBase(snCur());el.innerHTML=`Última senha: <b>#${pad(b)}</b> · próximo pedido: <b>#${pad(b+1)}</b>${snCur().auto!==false?' · começa do 1 todo dia':''}`}}
+const snCloud=()=>!!(CL.on&&clU&&apps.loja&&navigator.onLine);
+function snTx(fn){const c=apps.loja,ref=c.F.doc(c.db,'config','senha');
+ return prTimeout(c.F.runTransaction(c.db,async tx=>{const s=await tx.get(ref);
+  const cur=s.exists()?s.data():{ult:snLocalMax(),dia:dkey(Date.now())};const r=fn(cur)||{};
+  if(r.d)tx.set(ref,{...r.d,at:Date.now(),dev:DEV});return r}),8000)}
+// fila: um número por vez neste aparelho
+let snQ=Promise.resolve();
+function takeNum(){const p=snQ.then(snTake,snTake);snQ=p.catch(()=>{});return p}
+async function snTake(){const hoje=dkey(Date.now());
+ if(snCloud()){try{
+  const r=await snTx(cur=>{const pd=ls.get('snPend',null);let b=snBase(cur);if(pd&&pd.dia===hoje)b=Math.max(b,pd.n);
+   const n=b+1;return{n,d:{ult:n,dia:hoje,fixo:false,auto:cur.auto!==false}}});
+  ls.set('snPend',null);snSet(r.d);return r.n}catch(e){}}
+ const cur=snCur(),n=snBase(cur)+1;snSet({...cur,ult:n,dia:hoje,fixo:false});
+ if(CL.on){const pd=ls.get('snPend',null);ls.set('snPend',{dia:hoje,n:Math.max(n,pd&&pd.dia===hoje?pd.n:0)});
+  setTimeout(()=>toast(`Sem internet: a senha #${pad(n)} saiu só deste aparelho. Confira se não repetiu em outro aparelho.`),3000)}
+ return n}
+// pedido de balcão cancelado: se era a última senha, ela volta para a sequência
+async function snGiveBack(n){const hoje=dkey(Date.now());
+ const f=cur=>snBase(cur)===n&&(cur.dia===hoje||cur.fixo)?{d:{ult:n-1,dia:cur.dia,fixo:!!cur.fixo,auto:cur.auto!==false}}:null;
+ const pd=ls.get('snPend',null);if(pd&&pd.dia===hoje&&pd.n===n)ls.set('snPend',n>1?{dia:hoje,n:n-1}:null);
+ if(snCloud()){try{const r=await snQ.then(()=>snTx(f));if(r.d)snSet(r.d);return}catch(e){}}
+ const r=f(snCur());if(r)snSet(r.d)}
+async function snSave(ult,auto){const d={ult,dia:dkey(Date.now()),fixo:true,auto};
+ if(CL.on){if(!snCloud())throw new Error('off');await snQ.then(()=>snTx(()=>({d})))}
+ ls.set('snPend',null);snSet(d)}
+let snOn=false;function snListen(){if(snOn||!clU||!apps.loja)return;snOn=true;const c=apps.loja;
+ c.F.onSnapshot(c.F.doc(c.db,'config','senha'),x=>{if(x.exists())snSet(x.data())},()=>{snOn=false;setTimeout(snListen,60000)})}
+function snModal(){const cur=snCur(),b=snBase(cur);
+ $('#mB').innerHTML=`<div class="top"><h2>Configurar numeração das senhas</h2>${X}</div>
+ <p style="margin:12px 0 0">Balcão e delivery usam <b>uma sequência só</b>, em todos os aparelhos. Os pedidos antigos não mudam.</p>
+ <label class="f" for="snUlt">Última senha usada</label><input id="snUlt" type="number" inputmode="numeric" min="0" max="99999" step="1" value="${b}">
+ <p id="snNext" style="margin:8px 0 0;font-weight:700"></p>
+ <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700"><input type="checkbox" id="snAuto" style="width:24px;height:24px" ${cur.auto!==false?'checked':''}>Começar do 1 todo dia</label>
+ <p class="hint" style="margin:6px 0 0">Desmarcado, a sequência continua de um dia para o outro. O número que você salvar agora vale para o próximo pedido, mesmo que seja amanhã.</p>
+ <div class="row"><button class="btn gold" id="snOk" style="flex:1">Salvar</button><button class="btn ghost" id="snZero" style="flex:none">Reiniciar do 1</button></div>`;
+ open('ovB');const upd=()=>{const v=Math.floor(+$('#snUlt').value);$('#snNext').textContent=Number.isFinite(v)&&v>=0&&v<=99999?`O próximo pedido será a senha #${pad(v+1)}`:'Digite um número de 0 a 99999'};upd();
+ $('#snUlt').oninput=upd;$('#snZero').onclick=()=>{$('#snUlt').value=0;upd()};
+ $('#snOk').onclick=()=>{const v=Math.floor(+$('#snUlt').value),auto=$('#snAuto').checked;if(!(Number.isFinite(v)&&v>=0&&v<=99999))return toast('Digite um número de 0 a 99999');
+  ask(`A próxima senha vai ser #${pad(v+1)} em todos os aparelhos. Confirmar?`,'Confirmar',async()=>{
+   try{await snSave(v,auto);ev('senha',`Mudou a numeração das senhas: próximo pedido #${pad(v+1)}${auto?'':' (sem reiniciar todo dia)'}`);close('ovB');renderPdv();toast(`Pronto! Próximo pedido: #${pad(v+1)}`)}
+   catch(e){toast(e.message==='off'?'Precisa de internet e do painel conectado para mudar em todos os aparelhos':'Não deu para salvar. Tente de novo.')}})}}
 const lowOf=p=>Object.entries(p.usa||{}).some(([id,q])=>{const e=est(id);return e&&q>0&&e.qtd<q});
 function renderPdv(){
  const cs=D.cats.filter(c=>D.prods.some(p=>p.cat===c.id&&p.ativo));if(!cs.find(c=>c.id===pCat))pCat=cs[0]?.id;
@@ -1005,12 +1065,12 @@ $('#pCli').addEventListener('input',e=>T.cli=e.target.value);
 $('#pClear').onclick=()=>{if(T.items.length)ask('Apagar o pedido que está sendo montado?','Apagar',()=>{ev('limpar',`Apagou um pedido que estava montando: ${itemsTxt(T.items)}`,sum(T.items));clearT()},true)};
 function clearT(){T={items:[],tipo:T.tipo,cli:'',end:'',pag:'Pix',rec:''};$('#pCli').value='';renderPdv()}
 function moveStock(o,sign){o.items.forEach(i=>{const p=prod(i.pid);if(!p)return;Object.entries(p.usa||{}).forEach(([id,q])=>{const e=est(id);if(e)e.qtd=Math.round((e.qtd-sign*q*i.qty)*1000)/1000})});sv.est()}
-function finish(S=T){
+function finish(S=T,n){
  if(!CX){openCaixa(true);return null}
  if(velhoAsk())return null;
  if(needFn())return null;
  const sub=sum(S.items),desc=S===T?tDesc():0;
- const o={id:Date.now().toString(36),n:nextNum(),at:Date.now(),tipo:orderTipo(S.items),cli:(S.cli||'').trim(),end:'',pag:S.pag,items:S.items,sub,taxa:0,total:Math.round((sub-desc)*100)/100,cx:CX.id,func:who()};
+ const o={id:Date.now().toString(36),n:n??nextNum(),at:Date.now(),tipo:orderTipo(S.items),cli:(S.cli||'').trim(),end:'',pag:S.pag,items:S.items,sub,taxa:0,total:Math.round((sub-desc)*100)/100,cx:CX.id,func:who()};
  if(desc){o.desc=desc;o.descMot=S.dm||'';o.descPor=S.dPor||''}
  ORD.push(o);sv.ord();moveStock(o,1);
  syncOrder(o);ev('venda',`Pedido #${pad(o.n)} · ${o.pag} · ${itemsTxt(o.items)}${desc?` · desconto de ${R(desc)}${o.descMot?' ('+o.descMot+')':''}, autorizado por ${o.descPor}`:''}`,o.total);
@@ -1019,15 +1079,20 @@ function finish(S=T){
  if(low)setTimeout(()=>toast(`Atenção: ${low} ${low>1?'itens':'item'} do estoque acabando`),2900);
  return o;
 }
+// reserva a senha (sem repetir entre aparelhos) e registra; trava toque duplo enquanto reserva
+let finBusy=false;
+async function finishN(S=T){if(finBusy)return null;
+ if(!CX){openCaixa(true);return null}if(velhoAsk())return null;if(needFn())return null;
+ finBusy=true;try{const n=await takeNum();return finish(S,n)}finally{finBusy=false}}
 async function finishPrint(S){
  if(!CX){openCaixa(true);return}
  if(needFn())return;
  if(!bt.ch&&!(await connectPrinter()))return;
- const o=finish(S);if(!o)return;
+ const o=await finishN(S);if(!o)return;
  try{await printLines(ticketLines(o),+cfg.copies||1);toast('Pedido #'+pad(o.n)+' enviado para a cozinha')}
  catch(e){toast('Pedido registrado, mas a impressão falhou. Reimprima em “Pedidos de hoje”.');ev('falha',`A impressão do pedido #${pad(o.n)} falhou`)}
 }
-$('#pSave').onclick=()=>{const o=finish();if(o)toast('Pedido #'+pad(o.n)+' registrado')};
+$('#pSave').onclick=async()=>{const o=await finishN();if(o)toast('Pedido #'+pad(o.n)+' registrado')};
 $('#pPrint').onclick=()=>finishPrint(T);
 $('#mvBal').onclick=()=>mvModal('ret');$('#mvAdd').onclick=()=>mvModal('ref');
 $('#histBtn').onclick=()=>{renderHist();open('ovA')};
@@ -1042,7 +1107,7 @@ $('#mA').addEventListener('click',async e=>{
  const rp=e.target.closest('[data-rp]'),cn=e.target.closest('[data-cn]');
  const vp=e.target.closest('[data-vp]');if(vp)return showPaper(ticketLines(ORD.find(x=>x.id===vp.dataset.vp)),'Pedido #'+pad(ORD.find(x=>x.id===vp.dataset.vp).n));
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.rp);if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso');ev('reimp',`Reimprimiu o pedido #${pad(o.n)}`,o.total)}catch(err){toast('Falha ao imprimir')}}
- if(cn){const o=ORD.find(x=>x.id===cn.dataset.cn);ask(`Cancelar o pedido #${pad(o.n)}? Ele sai do caixa e os itens voltam para o estoque.`,'Cancelar pedido',()=>{o.cancel=true;o.cancelPor=who();o.cancelAt=Date.now();if(o.onlId)onlSet(o.onlId,{st:'cancelado'});sv.ord();moveStock(o,-1);syncOrder(o);ev('cancel',`Cancelou o pedido #${pad(o.n)} (${itemsTxt(o.items)})`,o.total);renderHist();renderPdv();toast('Pedido cancelado')},true)}
+ if(cn){const o=ORD.find(x=>x.id===cn.dataset.cn);ask(`Cancelar o pedido #${pad(o.n)}? Ele sai do caixa e os itens voltam para o estoque.`,'Cancelar pedido',()=>{o.cancel=true;o.cancelPor=who();o.cancelAt=Date.now();if(o.onlId)onlSet(o.onlId,{st:'cancelado'});if(!o.online)snGiveBack(o.n);sv.ord();moveStock(o,-1);syncOrder(o);ev('cancel',`Cancelou o pedido #${pad(o.n)} (${itemsTxt(o.items)})`,o.total);renderHist();renderPdv();toast('Pedido cancelado')},true)}
 });
 
 /* ======================= CAIXA ======================= */
@@ -1728,7 +1793,7 @@ function clPill(){const b=$('#clPill');if(!b)return;if(!CL.on){b.style.display='
  if($('#clBox')&&location.hash==='#admin'&&!$('#clBox').contains(document.activeElement))renderCl()}
 $('#clPill').onclick=()=>location.hash='#admin';
 async function clStart(){if(!CL.on||clL)return;try{const c=await fbApp('loja');if(clL)return;clL=true;
- c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen();onlStart();esqListen();pubLive();if(location.hash==='#motoboy'){mbStart();motoView()}}})}catch(e){setTimeout(clStart,30000)}}
+ c.F.onAuthStateChanged(c.auth,u=>{clU=u;clPill();if(u){flush();syncLoja();cmdListen();cfgListen();snListen();onlStart();esqListen();pubLive();if(location.hash==='#motoboy'){mbStart();motoView()}}})}catch(e){setTimeout(clStart,30000)}}
 addEventListener('online',()=>{if(!clL)clStart();flush()});
 setInterval(()=>{if(CL.on){if(pend())flush();syncLoja()}},5*60000);
 function ev(tipo,txt,val,fu){if(!CL.on)return;const at=Date.now(),id=DEV+'_'+at.toString(36)+Math.random().toString(36).slice(2,5);
@@ -2100,10 +2165,12 @@ function onlDet(o){const u=endMap(o.end),q=u?u.split('q=')[1]:'',tel=String(o.te
  ${tel?`<h3 style="margin:16px 0 4px">Telefone</h3><div class="row"><a class="btn alt" href="tel:${esc(tel)}" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">📞 Ligar</a><a class="btn alt" href="https://wa.me/55${esc(tel.replace(/^55/,''))}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px">💬 WhatsApp</a></div><p style="margin:4px 0 0;color:var(--mut)">${esc(o.tel)}</p>`:''}
  <h3 style="margin:16px 0 4px">Pedido</h3>${onlItems(o.items||[])}
  <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag||'')}${o.pag==='Dinheiro'?(o.troco?' · troco p/ '+R(o.troco):' · sem troco'):''}</span><span class="money">${R(o.total||0)}</span></div>`;open('ovB');tmrTick()}
-async function onlAccept(id,auto){const d=ONLP[id];if(!d)return null;
+const ONLACC={};
+async function onlAccept(id,auto){const d=ONLP[id];if(!d||ONLACC[id])return null;ONLACC[id]=1;try{return await onlAccept_(id,auto,d)}finally{delete ONLACC[id]}}
+async function onlAccept_(id,auto,d){
   const items=(d.items||[]).slice(0,40).map(it=>{const q=Math.max(1,Math.min(50,Math.round(+it.qty||1)));return{pid:String(it.pid||''),nome:String(it.nome||'Item').slice(0,60),preco:onlUnit(it),qty:q,loja:0,via:q,ch:String(it.ch||'').slice(0,60),gr:Array.isArray(it.gr)?it.gr.slice(0,6).map(x=>String(x).slice(0,160)):[],adds:(it.adds||[]).map(String).slice(0,30),sem:(it.sem||[]).map(String).slice(0,20),obs:String(it.obs||'').slice(0,140)}});
   const b=(D.bairros||[]).find(x=>x.n===d.bairro),taxa=b?+b.t||0:0,sub=sum(items);
-  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:nextNum(1),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
+  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:await takeNum(),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
    pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:auto?'Automático':who()||'Site',online:true,onlId:id,onlSt:'preparo',auto:auto?1:0};
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
   ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSetSafe(id,{st:o.onlSt,n:o.n});
@@ -2367,6 +2434,7 @@ guard('#mA [data-cn]','Cancelar pedido');
 guard('#stPg [data-aj]','Ajustar o estoque');guard('#stPg [data-ed]','Editar item do estoque');guard('#stPg #nwGo','Cadastrar item no estoque');
 guard('#zerar','Zerar as vendas');guard('#clOff','Desligar o painel');
 let ADT='cardapio';
+$('#snCfg').onclick=()=>snModal();setTimeout(snInfo,0);
 $('#admTabs').onclick=e=>{const b=e.target.closest('[data-at]');if(!b)return;ADT=b.dataset.at;admTab()};
 function admTab(){document.querySelectorAll('#admTabs [data-at]').forEach(x=>x.classList.toggle('on',x.dataset.at===ADT));document.querySelectorAll('#admMain [data-ap]').forEach(x=>x.hidden=x.dataset.ap!==ADT);$('#s-admin').scrollTop=0}
 function admView(){
