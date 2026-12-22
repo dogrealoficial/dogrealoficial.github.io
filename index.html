@@ -455,7 +455,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     </div>
     <h2>Numeração das senhas</h2>
     <div class="box">
-      <p style="margin-top:0">Balcão e delivery usam <b>uma sequência só</b>, igual em todos os aparelhos. Aqui você escolhe por qual número os próximos pedidos começam.</p>
+      <p style="margin-top:0">Senhas do <b>balcão</b> (iguais em todos os aparelhos). No início das vendas, ajuste aqui para começar da sua senha atual. O delivery continua com a numeração dele.</p>
       <p id="snInfo" style="margin:0"></p>
       <div class="row"><button class="btn gold" id="snCfg">Configurar numeração das senhas</button></div>
     </div>
@@ -949,14 +949,17 @@ $('#mCart').addEventListener('click',async e=>{
 let T={items:[],tipo:'Consumir na loja',cli:'',end:'',pag:'Pix',rec:''},pCat=null;
 const todayOrders=()=>ORD.filter(o=>dkey(o.at)===dkey(Date.now()));
 /* ======================= NUMERAÇÃO DAS SENHAS =======================
- Uma sequência só para balcão e delivery, igual em todos os aparelhos (documento config/senha no painel).
+ Senhas do BALCÃO: uma sequência só em todos os aparelhos (documento config/senha no painel), ajustável à mão.
+ Os pedidos do DELIVERY (site) continuam com a numeração própria deles, como antes (onlNum).
  Cada número é reservado numa transação do Firebase: dois pedidos ao mesmo tempo nunca pegam o mesmo.
  {ult: última senha usada, dia, fixo: valor posto à mão (não zera na virada do dia antes do próximo pedido), auto: começa do 1 todo dia}
  Sem painel ou sem internet, usa a cópia local e, quando volta, o painel continua a partir do maior número usado. */
 let SNUM=ls.get('snum',null);
 const snBase=d=>!d?0:(d.auto!==false&&d.dia!==dkey(Date.now())&&!d.fixo)?0:(+d.ult||0);
 // antes de existir a sequência: continua do maior número de hoje (pedido de balcão cancelado não conta)
-const snLocalMax=()=>todayOrders().reduce((m,o)=>Math.max(m,o.cancel&&!o.online?0:+o.n||0),0);
+const snLocalMax=()=>todayOrders().reduce((m,o)=>Math.max(m,o.online||o.cancel?0:+o.n||0),0);
+// delivery do site: como sempre foi (maior número do dia entre os pedidos do site + 1)
+const onlNum=()=>todayOrders().filter(o=>o.online).reduce((m,o)=>Math.max(m,+o.n||0),0)+1;
 const snCur=()=>SNUM||{ult:snLocalMax(),dia:dkey(Date.now())};
 const nextNum=()=>snBase(snCur())+1; // só para mostrar a próxima senha
 function snSet(d){SNUM={ult:+d.ult||0,dia:d.dia,fixo:!!d.fixo,auto:d.auto!==false};ls.set('snum',SNUM);
@@ -992,7 +995,7 @@ let snOn=false;function snListen(){if(snOn||!clU||!apps.loja)return;snOn=true;co
  c.F.onSnapshot(c.F.doc(c.db,'config','senha'),x=>{if(x.exists())snSet(x.data())},()=>{snOn=false;setTimeout(snListen,60000)})}
 function snModal(){const cur=snCur(),b=snBase(cur);
  $('#mB').innerHTML=`<div class="top"><h2>Configurar numeração das senhas</h2>${X}</div>
- <p style="margin:12px 0 0">Balcão e delivery usam <b>uma sequência só</b>, em todos os aparelhos. Os pedidos antigos não mudam.</p>
+ <p style="margin:12px 0 0">Vale para as senhas do <b>balcão</b>, em todos os aparelhos. O delivery continua com a numeração dele. Os pedidos antigos não mudam.</p>
  <label class="f" for="snUlt">Última senha usada</label><input id="snUlt" type="number" inputmode="numeric" min="0" max="99999" step="1" value="${b}">
  <p id="snNext" style="margin:8px 0 0;font-weight:700"></p>
  <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700"><input type="checkbox" id="snAuto" style="width:24px;height:24px" ${cur.auto!==false?'checked':''}>Começar do 1 todo dia</label>
@@ -1001,7 +1004,7 @@ function snModal(){const cur=snCur(),b=snBase(cur);
  open('ovB');const upd=()=>{const v=Math.floor(+$('#snUlt').value);$('#snNext').textContent=Number.isFinite(v)&&v>=0&&v<=99999?`O próximo pedido será a senha #${pad(v+1)}`:'Digite um número de 0 a 99999'};upd();
  $('#snUlt').oninput=upd;$('#snZero').onclick=()=>{$('#snUlt').value=0;upd()};
  $('#snOk').onclick=()=>{const v=Math.floor(+$('#snUlt').value),auto=$('#snAuto').checked;if(!(Number.isFinite(v)&&v>=0&&v<=99999))return toast('Digite um número de 0 a 99999');
-  ask(`A próxima senha vai ser #${pad(v+1)} em todos os aparelhos. Confirmar?`,'Confirmar',async()=>{
+  ask(`A próxima senha do balcão vai ser #${pad(v+1)}. Confirmar?`,'Confirmar',async()=>{
    try{await snSave(v,auto);ev('senha',`Mudou a numeração das senhas: próximo pedido #${pad(v+1)}${auto?'':' (sem reiniciar todo dia)'}`);close('ovB');renderPdv();toast(`Pronto! Próximo pedido: #${pad(v+1)}`)}
    catch(e){toast(e.message==='off'?'Precisa de internet e do painel conectado para mudar em todos os aparelhos':'Não deu para salvar. Tente de novo.')}})}}
 const lowOf=p=>Object.entries(p.usa||{}).some(([id,q])=>{const e=est(id);return e&&q>0&&e.qtd<q});
@@ -2170,7 +2173,7 @@ async function onlAccept(id,auto){const d=ONLP[id];if(!d||ONLACC[id])return null
 async function onlAccept_(id,auto,d){
   const items=(d.items||[]).slice(0,40).map(it=>{const q=Math.max(1,Math.min(50,Math.round(+it.qty||1)));return{pid:String(it.pid||''),nome:String(it.nome||'Item').slice(0,60),preco:onlUnit(it),qty:q,loja:0,via:q,ch:String(it.ch||'').slice(0,60),gr:Array.isArray(it.gr)?it.gr.slice(0,6).map(x=>String(x).slice(0,160)):[],adds:(it.adds||[]).map(String).slice(0,30),sem:(it.sem||[]).map(String).slice(0,20),obs:String(it.obs||'').slice(0,140)}});
   const b=(D.bairros||[]).find(x=>x.n===d.bairro),taxa=b?+b.t||0:0,sub=sum(items);
-  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:await takeNum(),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
+  const o={id:'w'+id.replace(/[^a-z0-9]/gi,'').slice(-10),n:onlNum(),at:Date.now(),tipo:'Entrega',cli:String(d.nome||'').slice(0,50),tel:String(d.tel||'').slice(0,20),end:String(d.end||'').slice(0,250),bairro:String(d.bairro||'').slice(0,40),
    pag:['Pix','Cartão','Dinheiro'].includes(d.pag)?d.pag:'Pix',troco:+d.troco||0,items,sub,taxa,total:Math.round((sub+taxa)*100)/100,cx:CX?CX.id:'delivery',func:auto?'Automático':who()||'Site',online:true,onlId:id,onlSt:'preparo',auto:auto?1:0};
   const done=ls.get('onlDone',[]);done.push(id);ls.set('onlDone',done.slice(-300));delete ONLP[id];
   ORD.push(o);sv.ord();moveStock(o,1);syncOrder(o);onlSetSafe(id,{st:o.onlSt,n:o.n});
