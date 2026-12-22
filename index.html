@@ -208,8 +208,8 @@ a.wa{display:flex;justify-content:center;align-items:center;text-decoration:none
 #s-balcao.on{display:grid;grid-template-columns:minmax(0,1fr) 390px;overflow:hidden}
 #s-balcao .l{overflow:auto;padding:0 16px 30px}
 #s-balcao .r{border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--card);overflow:hidden}
-.ptabs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);padding:28px 0 12px;z-index:2}
-.ptabs button{flex:1 1 120px;min-height:64px;border:0;border-radius:14px;padding:10px 16px;font-weight:800;font-size:18px;background:var(--soft)}
+.ptabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;position:sticky;top:0;background:var(--bg);padding:28px 0 12px;z-index:2}
+.ptabs button{min-width:0;min-height:64px;border:0;border-radius:14px;padding:8px 6px;font-weight:800;font-size:17px;line-height:1.15;hyphens:auto;overflow-wrap:break-word;background:var(--soft)}
 .ptabs button.on{background:var(--wine);color:#fff}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .tile{border:2px solid var(--line);border-radius:16px;background:var(--card);padding:10px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:156px;position:relative}
