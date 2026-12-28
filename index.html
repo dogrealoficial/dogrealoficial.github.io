@@ -1533,7 +1533,7 @@ function ticketLines(o){
   if(i.pid==='p13'||/^combo especial/i.test(i.nome||'')){const sub='      ';L.push('   > TRADICIONAL');
    (i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),sub)));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),sub));
    i.sem?.length&&L.push(...wrap('@BSEM: '+i.sem.join(', ').toUpperCase(),sub).map(s=>s.replace(sub+'@B','@B'+sub)));
-   L.push('   > '+(i.ch?plain(i.ch.toUpperCase()):'REFRI (NAO ESCOLHIDO)'),'   > BATATA FRITA');
+   L.push('','   > '+(i.ch?plain(i.ch.toUpperCase()):'REFRI (NAO ESCOLHIDO)'),'','   > BATATA FRITA');
    i.obs&&L.push(...wrap('OBS: '+i.obs.toUpperCase(),'   '));L.push('');return}
   i.ch&&L.push('   > '+plain(i.ch.toUpperCase()));(i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),'   ')));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),'   '));
   i.sem?.length&&L.push(...wrap('@BSEM: '+i.sem.join(', ').toUpperCase(),'   ').map(s=>s.replace('   @B','@B   ')));
