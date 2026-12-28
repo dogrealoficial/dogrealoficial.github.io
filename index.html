@@ -1529,9 +1529,9 @@ function ticketLines(o){
  o.online&&L.push('@C@B*** PEDIDO PELO SITE ***');o.tel&&L.push('@BTel: '+plain(o.tel));o.end&&L.push(...wrap('Entrega: '+(endTxt(o.end)||'(ver localizacao)'),''));o.end&&endMap(o.end)&&L.push('@BCliente mandou a LOCALIZACAO','(abrir no tablet: Abrir no mapa)');o.bairro&&L.push('@BBairro: '+plain(o.bairro));
  {const t=new Date(o.at);L.push('@C'+t.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+' - '+t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}o.func&&L.push('@CAtendente: '+plain(o.func));L.push(ln);
  const item=(i,q)=>{
-  // Combo Especial no papel da cozinha (pedido do Ozeias, 28/12/2026): título em destaque (letra grande), depois Tradicional (com o que tirar embaixo dele), refri escolhido e batata, nessa ordem, com espaço entre eles
+  // Combo Especial no papel da cozinha (pedido do Ozeias, 28/12/2026): título em negrito como os outros itens, depois Tradicional (com o que tirar embaixo dele), refri escolhido e batata, nessa ordem, com espaço entre eles
   if(i.pid==='p13'||/^combo especial/i.test(i.nome||'')){const sub='      ',tt=q+'x COMBO ESPECIAL';
-   L.push(tt.length<=W()/2?'@C@B'+tt:'@B'+tt);pr&&L.push(two('',R(i.preco*q)));L.push('','   > TRADICIONAL');
+   L.push('@B'+(pr?two(tt,R(i.preco*q)):tt),'','   > TRADICIONAL');
    (i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),sub)));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),sub));
    i.sem?.length&&L.push(...wrap('@BSEM: '+i.sem.join(', ').toUpperCase(),sub).map(s=>s.replace(sub+'@B','@B'+sub)));
    L.push('','   > '+(i.ch?plain(i.ch.toUpperCase()):'REFRI (NAO ESCOLHIDO)'),'','   > BATATA FRITA');
