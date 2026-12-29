@@ -1270,8 +1270,27 @@ $('#cxPg').addEventListener('click',async e=>{
 });
 
 const waNum=()=>{const d=String(cfg.wa||'').replace(/\D/g,'');return!d?'':d.length<=11?'55'+d:d};
-const fechBtns=c=>`<div class="row" style="margin-top:14px"><button class="btn gold" id="smWa" style="flex:1;min-height:58px;font-size:17px">📲 Enviar no WhatsApp</button><button class="btn alt" id="smPr" style="flex:none;min-height:58px">🖨 Imprimir</button></div>`;
+const fechBtns=c=>`<button class="btn gold" id="smImg" style="width:100%;margin-top:14px;min-height:58px;font-size:17px">🧾 Enviar o papel no WhatsApp</button><div class="row" style="margin-top:8px"><button class="btn alt" id="smWa" style="flex:1;min-height:50px">📲 Enviar em texto</button><button class="btn alt" id="smPr" style="flex:none;min-height:50px">🖨 Imprimir</button></div>`;
+// "papelzinho" do fechamento como imagem, igual ao que sai na impressora (pedido do Ozeias, 29/12/2026)
+function paperPNG(lines){const cols=W(),fs=26,cw=fs*.6,lh=fs*1.35,pad=40,cv=document.createElement('canvas'),k=2;const rows=[];
+ lines.forEach(l=>{let c=false,b=false;while(/^@[CB]/.test(l)){l[1]==='C'?c=true:b=true;l=l.slice(2)}const big=b&&c,n=big?cols/2:cols;
+  plain(l).split('\n').forEach(sg=>{for(let i=0;i<Math.max(sg.length,1);i+=n)rows.push({t:sg.slice(i,i+n),c,b,big})})});
+ const w=Math.ceil(cols*cw+pad*2),h=Math.ceil(rows.reduce((t,r)=>t+(r.big?lh*1.9:r.b?lh*1.5:lh),0)+pad*2+20);
+ cv.width=w*k;cv.height=h*k;const g=cv.getContext('2d');g.scale(k,k);g.fillStyle='#fffdf7';g.fillRect(0,0,w,h);
+ g.fillStyle='#ece6d6';for(let x=0;x<w;x+=16){g.beginPath();g.moveTo(x,0);g.lineTo(x+8,8);g.lineTo(x+16,0);g.fill();g.beginPath();g.moveTo(x,h);g.lineTo(x+8,h-8);g.lineTo(x+16,h);g.fill()}
+ g.fillStyle='#111';g.textBaseline='top';let y=pad;
+ rows.forEach(r=>{g.font=(r.b?'bold ':'')+fs+'px "Courier New",Courier,monospace';
+  const sx=r.big?2:1,tw=r.t.length*cw*sx;g.save();
+  const x=r.c?(w-tw)/2:pad;if(r.big||r.b){g.translate(x,y);g.scale(sx,r.big?1.8:1.4);g.fillText(r.t,0,0)}else g.fillText(r.t,x,y);g.restore();
+  y+=r.big?lh*1.9:r.b?lh*1.5:lh});
+ return new Promise(ok=>cv.toBlob(ok,'image/png'))}
+async function sharePaper(c){const nm='fechamento-'+dkey(c.aberto)+'.png';
+ try{const bl=await paperPNG(cxLines(c)),f=new File([bl],nm,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Fechamento Dog Real'});ev('fechar','Enviou o papel do fechamento (imagem)');return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('Imagem salva: envie pelo WhatsApp')}
+ catch(e){toast('Não deu para gerar a imagem: use “Enviar em texto”')}}
 function fechWire(c){
+ $('#smImg').onclick=()=>sharePaper(c);
  $('#smWa').onclick=()=>{const t=dayReport(c),n=waNum();ev('fechar','Enviou o resumo do fechamento pelo WhatsApp');location.href='https://wa.me/'+n+'?text='+encodeURIComponent(t)};
  $('#smPr').onclick=async()=>{if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(cxLines(c),1);toast('Fechamento impresso')}catch(err){toast('Falha ao imprimir')}}}
 function sendModal(c){
