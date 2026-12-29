@@ -1100,9 +1100,10 @@ $('#pSave').onclick=async()=>{const o=await finishN();if(o)toast('Pedido #'+pad(
 $('#pPrint').onclick=()=>finishPrint(T);
 $('#mvBal').onclick=()=>mvModal('ret');$('#mvAdd').onclick=()=>mvModal('ref');
 $('#histBtn').onclick=()=>{renderHist();open('ovA')};
-function renderHist(){ // sem o total das vendas no topo (pedido do Ozeias, 29/12/2026)
+function renderHist(){ // no topo só a quantidade de pedidos, sem o valor (pedido do Ozeias, 29/12/2026)
  const h=todayOrders().filter(o=>!o.online).reverse(),ok=h.filter(o=>!o.cancel);
  delete $('#mA').dataset.onl;$('#mA').innerHTML=`<div class="top"><h2>Pedidos de hoje</h2>${X}</div>
+ ${(()=>{const n=FUNCS.length&&FN?ok.filter(o=>o.func===FN.nome).length:ok.length;return`<div class="tot big" style="margin-top:8px"><span>${FUNCS.length&&FN?'Suas vendas: ':''}${n} pedido${n===1?'':'s'}</span></div>`})()}
 
  ${h.map(o=>`<div class="it" style="${o.cancel?'opacity:.5':''}"><div class="t"><b>#${pad(o.n)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · CANCELADO':''}</b><small>${hm(o.at)} · ${esc(o.pag)} · ${o.items.map(x=>x.qty+'x '+esc(x.nome)).join(', ')}</small><span class="money">${R(o.total)}</span></div>
  ${o.cancel?'':`<div style="display:flex;flex-direction:column;gap:6px"><button class="btn alt" data-rp="${o.id}">Reimprimir</button><button class="lnk" data-vp="${o.id}">Ver papel</button>${CX&&o.cx===CX.id?`<button class="lnk" data-tp="${o.id}">Trocar pagamento</button>`:''}<button class="lnk" data-cn="${o.id}">Cancelar</button></div>`}</div>`).join('')||'<p class="empty">Nenhum pedido ainda hoje.</p>'}`;
