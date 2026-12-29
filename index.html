@@ -1104,10 +1104,17 @@ function renderHist(){
  delete $('#mA').dataset.onl;$('#mA').innerHTML=`<div class="top"><h2>Pedidos de hoje</h2>${X}</div>
  ${FUNCS.length&&FN?(()=>{const m=ok.filter(o=>o.func===FN.nome);return`<div class="tot big" style="margin-top:8px"><span>Suas vendas: ${m.length} pedido${m.length===1?'':'s'}</span><span class="money">${R(m.reduce((s,o)=>s+o.total,0))}</span></div>`})():`<div class="tot big" style="margin-top:8px"><span>${ok.length} pedido${ok.length===1?'':'s'}</span><span class="money">${R(ok.reduce((s,o)=>s+o.total,0))}</span></div>`}
  ${h.map(o=>`<div class="it" style="${o.cancel?'opacity:.5':''}"><div class="t"><b>#${pad(o.n)} · ${esc(o.tipo)}${o.cli?' · '+esc(o.cli):''}${o.cancel?' · CANCELADO':''}</b><small>${hm(o.at)} · ${esc(o.pag)} · ${o.items.map(x=>x.qty+'x '+esc(x.nome)).join(', ')}</small><span class="money">${R(o.total)}</span></div>
- ${o.cancel?'':`<div style="display:flex;flex-direction:column;gap:6px"><button class="btn alt" data-rp="${o.id}">Reimprimir</button><button class="lnk" data-vp="${o.id}">Ver papel</button><button class="lnk" data-cn="${o.id}">Cancelar</button></div>`}</div>`).join('')||'<p class="empty">Nenhum pedido ainda hoje.</p>'}`;
+ ${o.cancel?'':`<div style="display:flex;flex-direction:column;gap:6px"><button class="btn alt" data-rp="${o.id}">Reimprimir</button><button class="lnk" data-vp="${o.id}">Ver papel</button>${CX&&o.cx===CX.id?`<button class="lnk" data-tp="${o.id}">Trocar pagamento</button>`:''}<button class="lnk" data-cn="${o.id}">Cancelar</button></div>`}</div>`).join('')||'<p class="empty">Nenhum pedido ainda hoje.</p>'}`;
 }
 $('#mA').addEventListener('click',async e=>{
  const rp=e.target.closest('[data-rp]'),cn=e.target.closest('[data-cn]');
+ // trocar a forma de pagamento depois de fechado (pedido do Ozeias, 29/12/2026): só com o caixa do pedido ainda aberto, para o fechamento bater
+ const tp=e.target.closest('[data-tp]');if(tp){const o=ORD.find(x=>x.id===tp.dataset.tp);if(!o||o.cancel)return;
+  $('#mB').innerHTML=`<div class="top"><h2>Trocar pagamento · #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">Hoje está: <b>${esc(o.pag)}</b> · ${R(o.total)}. Escolha a forma nova:</p>
+  <div class="seg" id="tpS" style="margin-top:12px">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-np="${t}" class="${o.pag===t?'on':''}" ${o.pag===t?'disabled':''}>${t}</button>`).join('')}</div>`;$('#mB').onclick=null;open('ovB');
+  $('#tpS').onclick=ev2=>{const b=ev2.target.closest('[data-np]');if(!b||b.disabled)return;const ant=o.pag,nv=b.dataset.np;
+   o.pag=nv;(o.pagHist=o.pagHist||[]).push({de:ant,para:nv,por:who(),at:Date.now()});sv.ord();syncOrder(o);
+   ev('pag',`Trocou o pagamento do pedido #${pad(o.n)}: ${ant} → ${nv}`,o.total);close('ovB');renderHist();renderPdv();toast(`Pagamento do #${pad(o.n)} trocado para ${nv}`)};return}
  const vp=e.target.closest('[data-vp]');if(vp)return showPaper(ticketLines(ORD.find(x=>x.id===vp.dataset.vp)),'Pedido #'+pad(ORD.find(x=>x.id===vp.dataset.vp).n));
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.rp);if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso');ev('reimp',`Reimprimiu o pedido #${pad(o.n)}`,o.total)}catch(err){toast('Falha ao imprimir')}}
  if(cn){const o=ORD.find(x=>x.id===cn.dataset.cn);ask(`Cancelar o pedido #${pad(o.n)}? Ele sai do caixa e os itens voltam para o estoque.`,'Cancelar pedido',()=>{o.cancel=true;o.cancelPor=who();o.cancelAt=Date.now();if(o.onlId)onlSet(o.onlId,{st:'cancelado'});if(!o.online)snGiveBack(o.n);sv.ord();moveStock(o,-1);syncOrder(o);ev('cancel',`Cancelou o pedido #${pad(o.n)} (${itemsTxt(o.items)})`,o.total);renderHist();renderPdv();toast('Pedido cancelado')},true)}
