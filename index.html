@@ -1225,7 +1225,8 @@ function dcxModal(){$('#mA').dataset.onl='';$('#mA').innerHTML=`<div class="top"
 function renderCaixa(){
  cxPill();if(CXV==='dl'&&!(FUNCS.length&&FN&&FN.id!=='gerente'&&!relFull))return renderDcx($('#cxPg'),cxTabs('dcx'));
  const hist=CXS.slice(0,15).map(c=>`<tr><td>${new Date(c.aberto).toLocaleDateString('pt-BR')} <small style="color:var(--mut)">${hm(c.aberto)}–${hm(c.fechado)}</small></td><td class="n">${c.res.n}</td><td class="n">${R(c.res.total)}</td><td class="n ${Math.abs(c.dif)<.01?'':(c.dif<0?'down':'up')}">${Math.abs(c.dif)<.01?'certo':R(c.dif)}</td><td class="n"><button class="lnk" data-scx="${c.id}">${c.bk?'Arquivo':'Enviar arquivo'}</button><button class="lnk" data-vcx="${c.id}">Ver papel</button><button class="lnk" data-pcx="${c.id}">Imprimir</button></td></tr>`).join('');
- const histHTML=`<h2>Caixas anteriores</h2>${CXS.length?`<div class="box" style="overflow-x:auto"><table><thead><tr><th>Dia</th><th class="n">Pedidos</th><th class="n">Vendas</th><th class="n">Diferença</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>`:'<p class="empty">Nenhum caixa fechado ainda.</p>'}`;
+ // caixas anteriores só para o gerente (pedido do Ozeias, 29/12/2026); funcionário vê um botão que pede a senha do gerente
+ const histHTML=FUNCS.length&&!isG()&&!relFull?`<h2>Caixas anteriores</h2><p style="color:var(--mut);margin:0 0 8px">Só o gerente pode ver os caixas anteriores.</p><button class="btn alt" id="cxHistG">🔒 Ver com a senha do gerente</button>`:`<h2>Caixas anteriores</h2>${CXS.length?`<div class="box" style="overflow-x:auto"><table><thead><tr><th>Dia</th><th class="n">Pedidos</th><th class="n">Vendas</th><th class="n">Diferença</th><th></th></tr></thead><tbody>${hist}</tbody></table></div>`:'<p class="empty">Nenhum caixa fechado ainda.</p>'}`;
  if(!CX){$('#cxPg').innerHTML=cxTabs('cx')+`<p class="hint"><b>Como funciona:</b> abra o caixa ao chegar, informando o dinheiro de troco. Durante o dia, registre retiradas (ex.: pagar o gás) e reforços. No fim do dia, conte o dinheiro e feche o caixa: o sistema mostra se sobrou ou faltou.</p>
   <div class="box" style="text-align:center;padding:34px 16px"><h2 style="margin:0 0 8px">O caixa está fechado</h2><p style="color:var(--mut);margin:0 0 16px">Abra para começar a vender.</p><button class="btn gold" id="cxOpen" style="min-height:56px;padding:0 40px;font-size:18px">Abrir caixa</button></div>${histHTML}`;return}
  const r=cxRes(CX);
@@ -1238,6 +1239,7 @@ function renderCaixa(){
  ${histHTML}`;
 }
 $('#cxPg').addEventListener('click',async e=>{
+ if(e.target.closest('#cxHistG'))return gerente('Ver os caixas anteriores',()=>{relFull=true;ev('relatorio','Abriu os caixas anteriores com a senha do gerente');renderCaixa()});
  if(e.target.id==='cxOpen')openCaixa();
  const vc=e.target.closest('[data-vcx]');if(vc)return showPaper(cxLines(CXS.find(x=>x.id===vc.dataset.vcx)),'Fechamento de caixa');
  const sc=e.target.closest('[data-scx]');if(sc)return sendModal(CXS.find(x=>x.id===sc.dataset.scx));
