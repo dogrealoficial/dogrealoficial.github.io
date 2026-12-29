@@ -1254,12 +1254,12 @@ $('#cxPg').addEventListener('click',async e=>{
  if(e.target.id==='cxClose'){const r=cxRes(CX);
   $('#mB').innerHTML=`<div class="top"><h2>Fechar caixa</h2>${X}</div>
   <p class="hint" style="margin-top:12px">Conte o dinheiro da gaveta e digite abaixo.</p>
-  ${cxFu()?'':`<div class="tot"><span>Deveria ter na gaveta</span><b class="money">${R(r.esperado)}</b></div>`}
+  <div class="tot"><span>Deveria ter na gaveta</span><b class="money">${R(r.esperado)}</b></div>
   <label class="f">Dinheiro contado</label><input id="cnt" inputmode="decimal" placeholder="0,00">
-  ${cxFu()?'<p class="hint" style="margin-top:8px">O gerente confere se bateu.</p>':`<div class="tot big" style="margin-top:10px"><span id="difL">Diferença</span><span class="money" id="difV">—</span></div>
-  <div class="box" style="margin-top:12px"><div class="tot"><span>Pix</span><span class="money">${R(r.pay.Pix)}</span></div><div class="tot"><span>Cartão</span><span class="money">${R(r.pay['Cartão'])}</span></div><div class="tot"><span>Dinheiro</span><span class="money">${R(r.pay.Dinheiro)}</span></div><div class="tot"><b>Total vendido</b><b class="money">${R(r.total)}</b></div></div>`}
+  <div class="tot big" style="margin-top:10px"><span id="difL">Diferença</span><span class="money" id="difV">—</span></div>
+  ${cxFu()?'':`<div class="box" style="margin-top:12px"><div class="tot"><span>Pix</span><span class="money">${R(r.pay.Pix)}</span></div><div class="tot"><span>Cartão</span><span class="money">${R(r.pay['Cartão'])}</span></div><div class="tot"><span>Dinheiro</span><span class="money">${R(r.pay.Dinheiro)}</span></div><div class="tot"><b>Total vendido</b><b class="money">${R(r.total)}</b></div></div>`}
   <button class="btn red" id="cnGo" style="width:100%;margin-top:16px;min-height:54px">Confirmar fechamento</button>`;open('ovB');$('#cnt').focus();
-  $('#cnt').oninput=()=>{if(cxFu())return;const d=num($('#cnt').value)-r.esperado;$('#difV').textContent=Math.abs(d)<.01?'Certinho':R(d);$('#difV').className='money '+(Math.abs(d)<.01?'up':d<0?'down':'up');$('#difL').textContent=d<-.009?'Faltando':d>.009?'Sobrando':'Diferença'};
+  $('#cnt').oninput=()=>{const d=num($('#cnt').value)-r.esperado;$('#difV').textContent=Math.abs(d)<.01?'Certinho':R(d);$('#difV').className='money '+(Math.abs(d)<.01?'up':d<0?'down':'up');$('#difL').textContent=d<-.009?'Faltando':d>.009?'Sobrando':'Diferença'};
   $('#cnGo').onclick=async()=>{const c=num($('#cnt').value);const done={...CX,fechado:Date.now(),contado:c,res:r,dif:c-r.esperado,fechPor:who()};CXS.unshift(done);CX=null;sv.cx();renderCaixa();sendModal(done);onlStatus();
    syncCx(done);syncDay(dkey(done.aberto));ev('fechar',`Fechou o caixa · vendas ${R(r.total)} · esperado ${R(r.esperado)} · contado ${R(c)} · ${Math.abs(done.dif)<.01?'certinho':(done.dif<0?'faltou ':'sobrou ')+R(Math.abs(done.dif))}`,done.dif);
    if(bt.ch)try{await printLines(cxLines(done),1)}catch(err){}}}
@@ -1268,10 +1268,10 @@ $('#cxPg').addEventListener('click',async e=>{
 
 function sendModal(c){
  const r=c.res,d=c.dif;
- if(cxFu()&&CL.on){$('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div><p class="hint" style="margin-top:12px">✅ Caixa fechado e salvo. O gerente confere o resumo do dia.</p><button class="btn gold" data-close style="width:100%;min-height:58px;font-size:18px">Pronto</button>`;open('ovB');return}
+ if(cxFu()&&CL.on){$('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div><div class="tot" style="margin-top:12px"><span>Conferência do dinheiro</span><b class="${Math.abs(d)<.01?'up':d<0?'down':'up'}">${Math.abs(d)<.01?'Certinho':(d<0?'Faltou ':'Sobrou ')+R(Math.abs(d))}</b></div><p class="hint" style="margin-top:12px">✅ Caixa fechado e salvo. O gerente confere o resumo do dia.</p><button class="btn gold" data-close style="width:100%;min-height:58px;font-size:18px">Pronto</button>`;open('ovB');return}
  $('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div>
- <div class="tot big" style="margin-top:12px"><span>Vendas</span><span class="money">${R(r.total)}</span></div>
- <div class="tot"><span>Pedidos</span><b>${r.n}</b></div>
+ ${cxFu()?'':`<div class="tot big" style="margin-top:12px"><span>Vendas</span><span class="money">${R(r.total)}</span></div>
+ <div class="tot"><span>Pedidos</span><b>${r.n}</b></div>`}
  <div class="tot"><span>Conferência do dinheiro</span><b class="${Math.abs(d)<.01?'up':d<0?'down':'up'}">${Math.abs(d)<.01?'Certinho':(d<0?'Faltou ':'Sobrou ')+R(Math.abs(d))}</b></div>
  ${CL.on?`<p class="hint" style="margin-top:14px">✅ Tudo fica salvo sozinho no painel do dono. Não precisa enviar arquivo.</p>
  <button class="btn gold" id="smOk" style="width:100%;min-height:58px;font-size:18px">Pronto</button>
@@ -1677,7 +1677,7 @@ const PIN0='1234';let FUNCS=ls.get('funcs',[]);      // [{id,nome,pin}]
 let FN=ls.get('fn',null);          // funcionário que está no caixa agora
 if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id))FN=null;
 const isG=()=>!!FN&&FN.id==='gerente';
-// funcionário (não gerente) vê só as próprias vendas no caixa (pedido do Ozeias, 29/12/2026)
+// funcionário (não gerente) vê só as próprias vendas no caixa; no fechamento vê quanto deveria ter na gaveta e a diferença (pedido do Ozeias, 29/12/2026)
 const cxFu=()=>!!FUNCS.length&&!isG()&&!relFull;
 const who=()=>FN?FN.nome:(CX&&CX.op)||'';
 const itemsTxt=it=>it.map(x=>x.qty+'x '+x.nome).join(', ');
