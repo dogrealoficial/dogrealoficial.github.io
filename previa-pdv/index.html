@@ -1032,7 +1032,7 @@ function renderPdv(){
  $('#pTipo').innerHTML=['Consumir na loja','Para viagem'].map(t=>`<button data-pt="${t}" class="${T.tipo===t?'on':''}">${t}</button>`).join('');
  $('#pCli').placeholder='Nome do cliente ou nº da mesa';
  $('#pPag').innerHTML=['Pix','Cartão','Dinheiro'].map(t=>`<button data-pg="${t}" class="${T.pag===t?'on':''}">${t}</button>`).join('');
- $('#pClosed').innerHTML=(ACR?`<div class="closed" style="background:#fec919;color:#3a0000"><span>✏️ Editando o pedido <b>#${pad(ACR.n)}</b>${ACR.cli?' · '+esc(ACR.cli):''}. Toque no lanche para mudar, use − e + ou acrescente itens. Depois toque em Finalizar para salvar.</span><button id="acrX">Desistir</button></div>`:'')+(CX?'':'<div class="closed"><span>O caixa está fechado</span><button id="openCxQuick">Abrir caixa</button></div>');
+ $('#pClosed').innerHTML=(ACR?`<div class="closed" style="background:#fec919;color:#3a0000"><span>✏️ Editando o pedido <b>#${pad(ACR.n)}</b>${ACR.cli?' · '+esc(ACR.cli):''}</span><button id="acrX" style="flex:none">Desistir</button></div>`:'')+(CX?'':'<div class="closed"><span>O caixa está fechado</span><button id="openCxQuick">Abrir caixa</button></div>');
  renderTicket();
 }
 const tTaxa=()=>0;
