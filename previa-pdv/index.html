@@ -1150,11 +1150,12 @@ function histDet(o){const nm=v=>typeof v==='string'?v:(v&&(v.nome||v.n))||'',L=(
  const ac=o.cancel?[]:ORD.filter(x=>x.ref===o.id&&!x.cancel),tot=o.total+ac.reduce((t,x)=>t+x.total,0),podeAcr=!o.cancel&&CX&&o.cx===CX.id;
  const itens=x=>{const ad=Object.entries((x.adds||[]).map(nm).filter(Boolean).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).map(([k,n])=>(n>1?n+'x ':'')+k),sm=(x.sem||[]).map(nm).filter(Boolean);
   return`<div style="padding:6px 0;border-bottom:1px solid var(--line,#eee)">${L(`<b>${x.qty}x ${esc(x.nome)}</b>`,R((x.preco||0)*x.qty))}${x.ch?`<div style="padding-left:14px">Sabor: ${esc(x.ch)}</div>`:''}${ad.length?`<div style="padding-left:14px"><small style="color:var(--mut)">ADICIONAIS</small><br>${ad.map(a=>'+ '+esc(a)).join('<br>')}</div>`:''}${sm.length?`<div style="padding-left:14px"><small style="color:var(--mut)">RETIRAR</small><br>${sm.map(a=>'SEM '+esc(a)).join('<br>')}</div>`:''}${x.obs?`<div style="padding-left:14px"><small style="color:var(--mut)">OBSERVAÇÃO</small><br>${esc(x.obs)}</div>`:''}</div>`};
+ const itensP=(x,k)=>{const p=prod(x.pid),ok=podeAcr&&p&&addsOf(p.cat).length;return itens(x)+(ok?`<button class="btn alt" data-hadd="${o.id}:${k}" style="width:100%;margin:6px 0 4px;min-height:44px">+ Acrescentar adicional neste lanche</button>`:'')};
  $('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div>
  <button class="lnk" data-hback style="padding:0;margin:2px 0 8px">‹ Voltar para os pedidos de hoje</button>
  ${o.cancel?'<div class="closed" style="margin:0 0 10px"><span>CANCELADO</span></div>':''}
  <div class="box"><p style="margin:0 0 4px;font-size:18px"><b>${esc(o.tipo)}</b></p><p style="margin:0;color:var(--mut)">Feito às ${hm(o.at)}${o.func?' · por '+esc(o.func):''}</p>${o.cli?`<p style="margin:6px 0 0">Cliente: <b>${esc(o.cli)}</b></p>`:''}</div>
- <h3 style="margin:14px 0 6px">Itens</h3><div class="box" style="line-height:1.5">${o.items.map(itens).join('')}${ac.length?'':`<div style="padding-top:8px">${L('<b style="font-size:18px">Total</b>','<b style="font-size:18px">'+R(o.total)+'</b>')}</div>`}</div>
+ <h3 style="margin:14px 0 6px">Itens</h3><div class="box" style="line-height:1.5">${o.items.map(itensP).join('')}${ac.length?'':`<div style="padding-top:8px">${L('<b style="font-size:18px">Total</b>','<b style="font-size:18px">'+R(o.total)+'</b>')}</div>`}</div>
  ${ac.map(a=>`<h3 style="margin:14px 0 6px;color:#b07a00">➕ Acréscimo das ${hm(a.at)}${a.func?' · '+esc(a.func):''}</h3><div class="box" style="line-height:1.5;border-color:#fec919">${a.items.map(itens).join('')}
   <div style="padding-top:8px">${L('Pago no '+esc(a.pag),R(a.total))}</div><div class="row" style="margin-top:8px"><button class="btn alt" data-rp="${a.id}" style="flex:1">🖨 Reimprimir acréscimo</button><button class="btn ghost" data-cn="${a.id}" style="flex:1;color:#b3261e">Cancelar acréscimo</button></div></div>`).join('')}
  ${ac.length?`<div class="box" style="margin-top:14px">${L('<b style="font-size:18px">Total do pedido</b>','<b style="font-size:18px">'+R(tot)+'</b>')}</div>`:''}
@@ -1162,11 +1163,23 @@ function histDet(o){const nm=v=>typeof v==='string'?v:(v&&(v.nome||v.n))||'',L=(
  ${o.cancel?'':`${podeAcr?`<button class="btn gold" data-hacr="${o.id}" style="width:100%;margin-top:14px;min-height:56px;font-size:18px">➕ Acrescentar itens</button>`:''}
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn alt" data-rp="${o.id}" style="flex:1">🖨 Reimprimir</button><button class="btn alt" data-vp="${o.id}" style="flex:1">Ver papel</button></div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap">${podeAcr?`<button class="btn alt" data-tp="${o.id}" style="flex:1">Trocar pagamento</button>`:''}<button class="btn ghost" data-cn="${o.id}" style="flex:1;color:#b3261e">Cancelar pedido</button></div>`}`}
+// adicional esquecido num lanche já pedido (pedido do Ozeias, 29/12/2026): vira um acréscimo só com o adicional
+function addAcr(o,k){const x=o.items[k],p=prod(x.pid);if(!p)return;const ad=addsOf(p.cat),q=ad.map(()=>0);
+ const draw=()=>{const tot=ad.reduce((t,a,i)=>t+q[i]*a[1],0);
+  $('#mB').innerHTML=`<div class="top"><h2>Adicional no ${esc(x.nome)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 10px">Pedido #${pad(o.n)}. Escolha o que acrescentar neste lanche:</p>
+  ${ad.map((a,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#eee)"><span style="flex:1"><b>${esc(a[0])}</b><br><small class="money">+ ${R(a[1])}</small></span><button class="btn alt" data-aq="${i}" data-d="-1" style="flex:none;min-width:50px">−</button><b style="min-width:28px;text-align:center;font-size:20px">${q[i]}</b><button class="btn alt" data-aq="${i}" data-d="1" style="flex:none;min-width:50px">+</button></div>`).join('')}
+  <button class="btn gold" id="aqGo" style="width:100%;margin-top:14px;min-height:56px;font-size:18px" ${tot?'':'disabled'}>Continuar · ${R(tot)}</button>`;open('ovB')};draw();
+ $('#mB').onclick=e=>{const b=e.target.closest('[data-aq]');if(b){const i=+b.dataset.aq;q[i]=Math.max(0,q[i]+(+b.dataset.d));draw();return}
+  if(e.target.id==='aqGo'){const adds=ad.flatMap((a,i)=>Array(q[i]).fill(a[0])),tot=ad.reduce((t,a,i)=>t+q[i]*a[1],0);if(!tot)return;
+   $('#mB').onclick=null;close('ovB');close('ovA');
+   T={items:[{pid:'adic:'+x.pid,nome:'Adicional no '+x.nome,preco:Math.round(tot*100)/100,qty:1,loja:x.loja?1:0,via:x.loja?0:1,ch:'',adds,sem:[],obs:''}],tipo:o.tipo==='Para viagem'?'Para viagem':'Consumir na loja',cli:o.cli||'',end:'',pag:o.pag,rec:''};
+   ACR=o;if(location.hash!=='#balcao')location.hash='#balcao';renderPdv();setTimeout(()=>payModal(true),150)}}}
 function startAcr(o){const go=()=>{T={items:[],tipo:o.tipo==='Para viagem'?'Para viagem':'Consumir na loja',cli:o.cli||'',end:'',pag:o.pag,rec:''};$('#pCli').value=o.cli||'';ACR=o;close('ovA');if(location.hash!=='#balcao')location.hash='#balcao';renderPdv();toast('Escolha os itens a mais do pedido #'+pad(o.n))};
  if(T.items.length)return ask('Tem um pedido sendo montado no balcão. Apagar ele para acrescentar no #'+pad(o.n)+'?','Apagar e acrescentar',go,true);go()}
 $('#mA').addEventListener('click',async e=>{
  if(e.target.closest('[data-hback]'))return renderHist();
  if(e.target.closest('[data-hcanc]')){histCanc=!histCanc;return renderHist()}
+ {const hd=e.target.closest('[data-hadd]');if(hd){const [id,k]=hd.dataset.hadd.split(':');const o=ORD.find(x=>x.id===id);if(o)return addAcr(o,+k)}}
  {const ha=e.target.closest('[data-hacr]');if(ha){const o=ORD.find(x=>x.id===ha.dataset.hacr);if(o)return startAcr(o)}}
  {const od=e.target.closest('[data-od]');if(od&&!e.target.closest('button')){const o=ORD.find(x=>x.id===od.dataset.od);if(o)return histDet(o)}}
  const rp=e.target.closest('[data-rp]'),cn=e.target.closest('[data-cn]');
