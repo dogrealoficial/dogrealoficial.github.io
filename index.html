@@ -444,6 +444,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <div><label class="f">Preços no papel da cozinha</label><select id="cfgPrices"><option value="1">Mostrar</option><option value="0">Esconder</option></select></div>
     </div>
     <div class="row"><button class="btn gold" id="vwPr">Ver como sai o pedido no papel</button><button class="btn alt" id="testPr">Imprimir página de teste</button></div>
+    <h2>Fechamento do caixa</h2>
+    <div class="box"><label class="f">WhatsApp que recebe o resumo do fechamento <small style="color:var(--mut)">(com DDD, só números)</small></label><input id="cfgWa" inputmode="tel" placeholder="Ex.: 27 99999-9999" maxlength="20">
+    <p class="hint" style="margin:8px 0 0">Ao fechar o caixa aparece o botão <b>“Enviar no WhatsApp”</b>: o WhatsApp abre nesta conversa com o resumo pronto, é só tocar em Enviar. Vale para todos os aparelhos da loja.</p></div>
     </div>
     <div data-ap="loja" hidden>
     <h2 style="margin-top:4px">Loja</h2>
@@ -596,7 +599,7 @@ let DIAS=ls.get('dias',{});     // resumo dos dias mais antigos
 let MOV=ls.get('mov',[]);       // entradas e ajustes de estoque
 let CX=ls.get('cx',null);       // caixa aberto
 let CXS=ls.get('cxs',[]);       // caixas fechados
-const cfg=Object.assign({paper:'48',copies:'1',prices:'1'},ls.get('cfg',{}));
+const cfg=Object.assign({paper:'48',copies:'1',prices:'1',wa:''},ls.get('cfg',{}));
 /* MARCO ZERO: início oficial do sistema (13/12/2026). Tudo antes disso foi teste e não conta em caixa, relatórios, delivery nem painel. */
 const ZERO=1797182313261;let ZFIX=0;
 if(ls.get('zeroV',0)!==ZERO){ORD=ORD.filter(o=>o.at>=ZERO);DIAS={};if(CX&&(CX.aberto||0)<ZERO)CX=null;CXS=CXS.filter(c=>(c.aberto||0)>=ZERO);
@@ -1262,24 +1265,31 @@ $('#cxPg').addEventListener('click',async e=>{
   $('#cnt').oninput=()=>{const d=num($('#cnt').value)-r.esperado;$('#difV').textContent=Math.abs(d)<.01?'Certinho':R(d);$('#difV').className='money '+(Math.abs(d)<.01?'up':d<0?'down':'up');$('#difL').textContent=d<-.009?'Faltando':d>.009?'Sobrando':'Diferença'};
   $('#cnGo').onclick=async()=>{const c=num($('#cnt').value);const done={...CX,fechado:Date.now(),contado:c,res:r,dif:c-r.esperado,fechPor:who()};CXS.unshift(done);CX=null;sv.cx();renderCaixa();sendModal(done);onlStatus();
    syncCx(done);syncDay(dkey(done.aberto));ev('fechar',`Fechou o caixa · vendas ${R(r.total)} · esperado ${R(r.esperado)} · contado ${R(c)} · ${Math.abs(done.dif)<.01?'certinho':(done.dif<0?'faltou ':'sobrou ')+R(Math.abs(done.dif))}`,done.dif);
-   if(bt.ch)try{await printLines(cxLines(done),1)}catch(err){}}}
+   /* sem impressão automática: o fechamento escolhe Enviar no WhatsApp ou Imprimir (pedido do Ozeias, 29/12/2026) */}}
  const pc=e.target.closest('[data-pcx]');if(pc){const c=CXS.find(x=>x.id===pc.dataset.pcx);if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(cxLines(c),1)}catch(err){toast('Falha ao imprimir')}}
 });
 
+const waNum=()=>{const d=String(cfg.wa||'').replace(/\D/g,'');return!d?'':d.length<=11?'55'+d:d};
+const fechBtns=c=>`<div class="row" style="margin-top:14px"><button class="btn gold" id="smWa" style="flex:1;min-height:58px;font-size:17px">📲 Enviar no WhatsApp</button><button class="btn alt" id="smPr" style="flex:none;min-height:58px">🖨 Imprimir</button></div>`;
+function fechWire(c){
+ $('#smWa').onclick=()=>{const t=dayReport(c),n=waNum();ev('fechar','Enviou o resumo do fechamento pelo WhatsApp');location.href='https://wa.me/'+n+'?text='+encodeURIComponent(t)};
+ $('#smPr').onclick=async()=>{if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(cxLines(c),1);toast('Fechamento impresso')}catch(err){toast('Falha ao imprimir')}}}
 function sendModal(c){
  const r=c.res,d=c.dif;
- if(cxFu()&&CL.on){$('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div><div class="tot" style="margin-top:12px"><span>Conferência do dinheiro</span><b class="${Math.abs(d)<.01?'up':d<0?'down':'up'}">${Math.abs(d)<.01?'Certinho':(d<0?'Faltou ':'Sobrou ')+R(Math.abs(d))}</b></div><p class="hint" style="margin-top:12px">✅ Caixa fechado e salvo. O gerente confere o resumo do dia.</p><button class="btn gold" data-close style="width:100%;min-height:58px;font-size:18px">Pronto</button>`;open('ovB');return}
+ if(cxFu()&&CL.on){$('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div><div class="tot" style="margin-top:12px"><span>Conferência do dinheiro</span><b class="${Math.abs(d)<.01?'up':d<0?'down':'up'}">${Math.abs(d)<.01?'Certinho':(d<0?'Faltou ':'Sobrou ')+R(Math.abs(d))}</b></div><p class="hint" style="margin-top:12px">✅ Caixa fechado e salvo. Agora envie o resumo para o gerente.</p>${fechBtns(c)}<button class="btn ghost" data-close style="width:100%;margin-top:8px">Fechar</button>`;open('ovB');fechWire(c);return}
  $('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div>
  ${cxFu()?'':`<div class="tot big" style="margin-top:12px"><span>Vendas</span><span class="money">${R(r.total)}</span></div>
  <div class="tot"><span>Pedidos</span><b>${r.n}</b></div>`}
  <div class="tot"><span>Conferência do dinheiro</span><b class="${Math.abs(d)<.01?'up':d<0?'down':'up'}">${Math.abs(d)<.01?'Certinho':(d<0?'Faltou ':'Sobrou ')+R(Math.abs(d))}</b></div>
  ${CL.on?`<p class="hint" style="margin-top:14px">✅ Tudo fica salvo sozinho no painel do dono. Não precisa enviar arquivo.</p>
- <button class="btn gold" id="smOk" style="width:100%;min-height:58px;font-size:18px">Pronto</button>
+ ${fechBtns(c)}
+ <button class="btn ghost" id="smOk" style="width:100%;margin-top:8px">Pronto</button>
  <button class="btn alt" id="smTxt" style="width:100%;margin-top:8px">Copiar resumo do dia (texto)</button>
  <button class="lnk" id="smBk" style="width:100%;margin-top:8px">Enviar arquivo de segurança (opcional)</button>`:`<p class="hint" style="margin-top:14px">Agora gere o <b>arquivo de segurança do dia</b>. Na tela que abrir, escolha o <b>WhatsApp</b> e o contato. Sem internet, o WhatsApp envia quando ela voltar.</p>
  <button class="btn gold" id="smBk" style="width:100%;min-height:58px;font-size:18px">Enviar arquivo de segurança</button>
+ ${fechBtns(c)}
  <button class="btn alt" id="smTxt" style="width:100%;margin-top:8px">Copiar resumo do dia (texto)</button>`}`;
- open('ovB');if($('#smOk'))$('#smOk').onclick=()=>close('ovB');$('#smBk').onclick=()=>shareBackup(c);$('#smTxt').onclick=()=>copyText(dayReport(c),'Resumo copiado: cole no WhatsApp');
+ open('ovB');fechWire(c);if($('#smOk'))$('#smOk').onclick=()=>close('ovB');$('#smBk').onclick=()=>shareBackup(c);$('#smTxt').onclick=()=>copyText(dayReport(c),'Resumo copiado: cole no WhatsApp');
 }
 function dayReport(c){const r=c.res,{r:d}=collect('dia',new Date(c.aberto)),low=EST.filter(e=>e.qtd<=e.min);
  const top=Object.entries(d.prods).sort((a,b)=>b[1][0]-a[1][0]).slice(0,8);
@@ -1611,7 +1621,7 @@ $('#testPr').onclick=async()=>{if(!bt.ch&&!(await connectPrinter()))return;try{a
 /* ======================= CONFIGURAR ======================= */
 function renderAdm(){
  document.querySelectorAll('[data-l]').forEach(i=>i.value=i.dataset.l==='taxa'?br(D.loja.taxa||0):D.loja[i.dataset.l]||'');
- $('#cfgPaper').value=cfg.paper;$('#cfgCopies').value=cfg.copies;$('#cfgPrices').value=cfg.prices;
+ $('#cfgPaper').value=cfg.paper;$('#cfgCopies').value=cfg.copies;$('#cfgPrices').value=cfg.prices;$('#cfgWa').value=cfg.wa||'';
  $('#admProds').innerHTML=D.cats.map(c=>`<h2 style="display:flex;gap:10px;align-items:center;font-size:20px"><input value="${esc(c.nome)}" data-cn="${esc(c.id)}" style="font-weight:700;max-width:300px" aria-label="Nome da categoria"><button class="btn alt" data-np="${esc(c.id)}" style="flex:none">+ Produto</button></h2>
  <div class="box">${D.prods.filter(p=>p.cat===c.id).map(p=>`<div class="ap" data-id="${esc(p.id)}">
   <input data-f="nome" value="${esc(p.nome)}" aria-label="Nome">
@@ -1647,6 +1657,8 @@ $('#admProds').addEventListener('click',e=>{
 });
 $('#addCat').onclick=()=>{const n=$('#newCat').value.trim();if(!n)return;const id='c'+Date.now().toString(36);D.cats.push({id,nome:n});D.adds[id]=[];$('#newCat').value='';sv.menu();renderAdm()};
 ['Paper','Copies','Prices'].forEach(k=>$('#cfg'+k).onchange=e=>{cfg[k.toLowerCase()]=e.target.value;ls.set('cfg',cfg)});
+// WhatsApp do fechamento (pedido do Ozeias, 29/12/2026): guardado no aparelho e enviado aos outros aparelhos da loja pelo painel
+$('#cfgWa').onchange=e=>{const d=e.target.value.replace(/\D/g,'');if(d&&(d.length<10||d.length>13))return toast('Número incompleto: coloque o DDD e o número');cfg.wa=d;ls.set('cfg',cfg);pushCfg();toast(d?'WhatsApp do fechamento salvo':'WhatsApp do fechamento apagado')};
 async function shareBackup(c){
  const name='dogreal-backup-'+dkey(Date.now())+'-'+hm(Date.now()).replace(':','h')+'.json',data=backup();
  try{const f=new File([data],name,{type:'application/json'});
@@ -1891,7 +1903,7 @@ async function lojaSign(c,email,pass){if(/^\d{6}$/.test(pass)){try{return await 
  return c.F.signInWithEmailAndPassword(c.auth,email,pass)}
 let cfgAt=ls.get('cfgAt',0),pcT;
 let pcT2;function pushCfg(){if(!CL.on)return;cfgAt=Date.now();ls.set('cfgAt',cfgAt);clearTimeout(pcT);
- pcT=setTimeout(()=>put('publico','cardapio',{menuJ:JSON.stringify(D),at:cfgAt}),300);clearTimeout(pcT2);pcT2=setTimeout(()=>put('config','loja',{funcs:FUNCS,gers:GERS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),300)}
+ pcT=setTimeout(()=>put('publico','cardapio',{menuJ:JSON.stringify(D),at:cfgAt}),300);clearTimeout(pcT2);pcT2=setTimeout(()=>put('config','loja',{funcs:FUNCS,gers:GERS,gp:ls.get('gp',null),menuJ:JSON.stringify(D),wa:cfg.wa||'',at:cfgAt,dev:DEV,ligado:!!CL.gpLink}),300)}
 {const m=sv.menu;sv.menu=()=>{const ok=m();pushCfg();return ok}}
 /* estoque guardado na nuvem: volta sozinho ao liberar um aparelho novo */
 let peT;function pushEst(){if(!CL.on)return;clearTimeout(peT);peT=setTimeout(()=>{put('config','estoque',{estJ:JSON.stringify(EST),at:Date.now(),dev:DEV});ls.set('estUp',1)},4000)}
@@ -1924,7 +1936,7 @@ function esqListen(){if(esqOn||!clU||!apps.loja)return;esqOn=true;const c=apps.l
 function cfgApply(d){if(!d||!(d.at>cfgAt))return false;
  if(Array.isArray(d.funcs)){FUNCS=d.funcs;ls.set('funcs',FUNCS);if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id)){FN=null;ls.set('fn',null)}}
  if(Array.isArray(d.gers)){GERS=d.gers;ls.set('gers',GERS)}
- if(d.gp){ls.set('gp',d.gp)}if(d.menuJ){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D)}}catch(e){}}
+ if(d.gp){ls.set('gp',d.gp)}if(typeof d.wa==='string'){cfg.wa=d.wa;ls.set('cfg',cfg)}if(d.menuJ){try{const m=JSON.parse(d.menuJ);if(m&&m.prods){D=m;ls.set('menu2',D)}}catch(e){}}
  if(d.ligado&&d.gp)CL.gpLink=d.gp.h,ls.set('cl',CL);cfgAt=d.at;ls.set('cfgAt',cfgAt);return true}
 let cfgOn=false;
 function cfgListen(){if(cfgOn||!clU||!apps.loja)return;cfgOn=true;const c=apps.loja;
