@@ -1230,6 +1230,12 @@ function renderCaixa(){
  if(!CX){$('#cxPg').innerHTML=cxTabs('cx')+`<p class="hint"><b>Como funciona:</b> abra o caixa ao chegar, informando o dinheiro de troco. Durante o dia, registre retiradas (ex.: pagar o gás) e reforços. No fim do dia, conte o dinheiro e feche o caixa: o sistema mostra se sobrou ou faltou.</p>
   <div class="box" style="text-align:center;padding:34px 16px"><h2 style="margin:0 0 8px">O caixa está fechado</h2><p style="color:var(--mut);margin:0 0 16px">Abra para começar a vender.</p><button class="btn gold" id="cxOpen" style="min-height:56px;padding:0 40px;font-size:18px">Abrir caixa</button></div>${histHTML}`;return}
  const r=cxRes(CX);
+ if(cxFu()){const os=ORD.filter(o=>o.cx===CX.id&&!o.cancel&&!o.online&&FN&&o.func===FN.nome),pg={Pix:0,'Cartão':0,Dinheiro:0};os.forEach(o=>pg[o.pag]=(pg[o.pag]||0)+o.total);const tt=os.reduce((t,o)=>t+o.total,0);
+  $('#cxPg').innerHTML=cxTabs('cx')+`<h2>Caixa aberto às ${hm(CX.aberto)}${CX.op?' · '+esc(CX.op):''}</h2>
+  <div class="kpis"><div class="kpi main"><span>${FN?'Suas vendas · '+esc(FN.nome):'Suas vendas'}</span><b class="money">${R(tt)}</b><small>${os.length} pedido${os.length===1?'':'s'}</small></div>
+  <div class="kpi"><span>Pix</span><b class="money">${R(pg.Pix)}</b></div><div class="kpi"><span>Cartão</span><b class="money">${R(pg['Cartão'])}</b></div><div class="kpi"><span>Dinheiro</span><b class="money">${R(pg.Dinheiro)}</b></div></div>
+  <div class="row"><button class="btn alt" data-mv="ret">Retirada</button><button class="btn alt" data-mv="ref">+ Adicionar valor</button><button class="btn red" id="cxClose">Fechar caixa</button></div>
+  ${histHTML}`;return}
  $('#cxPg').innerHTML=cxTabs('cx')+`<h2>Caixa aberto às ${hm(CX.aberto)}${CX.op?' · '+esc(CX.op):''}</h2>
  <div class="kpis"><div class="kpi main"><span>Vendido até agora</span><b class="money">${R(r.total)}</b><small>${r.n} pedido${r.n===1?'':'s'}</small></div>
  <div class="kpi"><span>Dinheiro que deve ter na gaveta</span><b class="money">${R(r.esperado)}</b><small style="color:var(--mut)">troco ${R(CX.troco)} + vendas em dinheiro${r.sup?' + reforços':''}${r.sang?' − retiradas':''}</small></div>
@@ -1248,12 +1254,12 @@ $('#cxPg').addEventListener('click',async e=>{
  if(e.target.id==='cxClose'){const r=cxRes(CX);
   $('#mB').innerHTML=`<div class="top"><h2>Fechar caixa</h2>${X}</div>
   <p class="hint" style="margin-top:12px">Conte o dinheiro da gaveta e digite abaixo.</p>
-  <div class="tot"><span>Deveria ter na gaveta</span><b class="money">${R(r.esperado)}</b></div>
+  ${cxFu()?'':`<div class="tot"><span>Deveria ter na gaveta</span><b class="money">${R(r.esperado)}</b></div>`}
   <label class="f">Dinheiro contado</label><input id="cnt" inputmode="decimal" placeholder="0,00">
-  <div class="tot big" style="margin-top:10px"><span id="difL">Diferença</span><span class="money" id="difV">—</span></div>
-  <div class="box" style="margin-top:12px"><div class="tot"><span>Pix</span><span class="money">${R(r.pay.Pix)}</span></div><div class="tot"><span>Cartão</span><span class="money">${R(r.pay['Cartão'])}</span></div><div class="tot"><span>Dinheiro</span><span class="money">${R(r.pay.Dinheiro)}</span></div><div class="tot"><b>Total vendido</b><b class="money">${R(r.total)}</b></div></div>
+  ${cxFu()?'<p class="hint" style="margin-top:8px">O gerente confere se bateu.</p>':`<div class="tot big" style="margin-top:10px"><span id="difL">Diferença</span><span class="money" id="difV">—</span></div>
+  <div class="box" style="margin-top:12px"><div class="tot"><span>Pix</span><span class="money">${R(r.pay.Pix)}</span></div><div class="tot"><span>Cartão</span><span class="money">${R(r.pay['Cartão'])}</span></div><div class="tot"><span>Dinheiro</span><span class="money">${R(r.pay.Dinheiro)}</span></div><div class="tot"><b>Total vendido</b><b class="money">${R(r.total)}</b></div></div>`}
   <button class="btn red" id="cnGo" style="width:100%;margin-top:16px;min-height:54px">Confirmar fechamento</button>`;open('ovB');$('#cnt').focus();
-  $('#cnt').oninput=()=>{const d=num($('#cnt').value)-r.esperado;$('#difV').textContent=Math.abs(d)<.01?'Certinho':R(d);$('#difV').className='money '+(Math.abs(d)<.01?'up':d<0?'down':'up');$('#difL').textContent=d<-.009?'Faltando':d>.009?'Sobrando':'Diferença'};
+  $('#cnt').oninput=()=>{if(cxFu())return;const d=num($('#cnt').value)-r.esperado;$('#difV').textContent=Math.abs(d)<.01?'Certinho':R(d);$('#difV').className='money '+(Math.abs(d)<.01?'up':d<0?'down':'up');$('#difL').textContent=d<-.009?'Faltando':d>.009?'Sobrando':'Diferença'};
   $('#cnGo').onclick=async()=>{const c=num($('#cnt').value);const done={...CX,fechado:Date.now(),contado:c,res:r,dif:c-r.esperado,fechPor:who()};CXS.unshift(done);CX=null;sv.cx();renderCaixa();sendModal(done);onlStatus();
    syncCx(done);syncDay(dkey(done.aberto));ev('fechar',`Fechou o caixa · vendas ${R(r.total)} · esperado ${R(r.esperado)} · contado ${R(c)} · ${Math.abs(done.dif)<.01?'certinho':(done.dif<0?'faltou ':'sobrou ')+R(Math.abs(done.dif))}`,done.dif);
    if(bt.ch)try{await printLines(cxLines(done),1)}catch(err){}}}
@@ -1262,6 +1268,7 @@ $('#cxPg').addEventListener('click',async e=>{
 
 function sendModal(c){
  const r=c.res,d=c.dif;
+ if(cxFu()&&CL.on){$('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div><p class="hint" style="margin-top:12px">✅ Caixa fechado e salvo. O gerente confere o resumo do dia.</p><button class="btn gold" data-close style="width:100%;min-height:58px;font-size:18px">Pronto</button>`;open('ovB');return}
  $('#mB').innerHTML=`<div class="top"><h2>Caixa fechado</h2>${X}</div>
  <div class="tot big" style="margin-top:12px"><span>Vendas</span><span class="money">${R(r.total)}</span></div>
  <div class="tot"><span>Pedidos</span><b>${r.n}</b></div>
@@ -1670,6 +1677,8 @@ const PIN0='1234';let FUNCS=ls.get('funcs',[]);      // [{id,nome,pin}]
 let FN=ls.get('fn',null);          // funcionário que está no caixa agora
 if(FN&&FN.id!=='gerente'&&!FUNCS.find(f=>f.id===FN.id))FN=null;
 const isG=()=>!!FN&&FN.id==='gerente';
+// funcionário (não gerente) vê só as próprias vendas no caixa (pedido do Ozeias, 29/12/2026)
+const cxFu=()=>!!FUNCS.length&&!isG()&&!relFull;
 const who=()=>FN?FN.nome:(CX&&CX.op)||'';
 const itemsTxt=it=>it.map(x=>x.qty+'x '+x.nome).join(', ');
 function needFn(){if(FUNCS.length&&!FN){pickFn(()=>toast('Pronto, '+FN.nome+'. Agora é só finalizar.'));return true}return false}
