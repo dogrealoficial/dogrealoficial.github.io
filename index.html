@@ -374,7 +374,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <aside class="r">
       <div class="tk">
         <h2><span>Pedido <button id="pNumBtn" title="Mudar a senha" aria-label="Mudar a senha" style="background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap"><span id="pNum"></span> <span style="font-size:.7em;opacity:.7">✏️</span></button></span><small id="pHora"></small></h2>
-        <div class="seg" id="pTipo" style="margin-top:10px"></div>
+        <div class="seg" id="pTipo" style="display:none"></div>
         <input id="pCli" placeholder="Nome do cliente ou nº da mesa" style="margin-top:8px" autocomplete="off">
         <div id="pClosed"></div>
       </div>
@@ -1074,7 +1074,7 @@ $('#pPag').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if
 $('#pClosed').addEventListener('click',e=>{if(e.target.id==='openCxQuick')openCaixa();if(e.target.id==='acrX'){const n=ACR&&ACR.n;ACR=null;clearT();toast('Pedido #'+pad(n)+' ficou como estava')}});
 $('#pCli').addEventListener('input',e=>T.cli=e.target.value);
 $('#pClear').onclick=()=>{if(T.items.length)ask('Apagar o pedido que está sendo montado?','Apagar',()=>{ev('limpar',`Apagou um pedido que estava montando: ${itemsTxt(T.items)}`,sum(T.items));clearT()},true)};
-function clearT(){ACR=null;T={items:[],tipo:T.tipo,cli:'',end:'',pag:'Pix',rec:''};$('#pCli').value='';renderPdv()}
+function clearT(){ACR=null;T={items:[],tipo:'Consumir na loja',cli:'',end:'',pag:'Pix',rec:''};$('#pCli').value='';renderPdv()}
 function moveStock(o,sign){o.items.forEach(i=>{const p=prod(i.pid);if(!p)return;Object.entries(p.usa||{}).forEach(([id,q])=>{const e=est(id);if(e)e.qtd=Math.round((e.qtd-sign*q*i.qty)*1000)/1000})});sv.est()}
 function finish(S=T,n){
  if(!CX){openCaixa(true);return null}
