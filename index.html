@@ -1401,7 +1401,11 @@ async function sharePaper(c){const nm='fechamento-'+dkey(c.aberto)+'.png';
   const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('Imagem salva: envie pelo WhatsApp')}
  catch(e){toast('Não deu para gerar a imagem: use “Enviar em texto”')}}
 function fechWire(c){
- $('#smImg').onclick=()=>sharePaper(c);
+ $('#smImg').onclick=()=>{const n=waNum(); // com número salvo: copia a imagem e abre direto a conversa no WhatsApp (pedido do Ozeias, 30/12/2026)
+  if(!n||!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write))return sharePaper(c);
+  let ok=true;try{navigator.clipboard.write([new ClipboardItem({'image/png':paperPNG(cxLines(c))})]).catch(()=>{ok=false;sharePaper(c)})}catch(e){return sharePaper(c)}
+  window.open('https://wa.me/'+n,'_blank','noopener');ev('fechar','Abriu o WhatsApp com o papel do fechamento');
+  setTimeout(()=>ok&&toast('Papel copiado! Na conversa, segure o dedo no campo de mensagem e toque em Colar'),300)};
  $('#smWa').onclick=()=>{const t=dayReport(c),n=waNum();ev('fechar','Enviou o resumo do fechamento pelo WhatsApp');location.href='https://wa.me/'+n+'?text='+encodeURIComponent(t)};
  $('#smPr').onclick=async()=>{if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(cxLines(c),1);toast('Fechamento impresso')}catch(err){toast('Falha ao imprimir')}}}
 function sendModal(c){
