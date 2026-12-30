@@ -1145,8 +1145,7 @@ async function finishPrint(S){
 }
 // forma de pagamento escolhida na hora de finalizar, antes de imprimir (pedido do Ozeias, 29/12/2026)
 // detalhe do item (adicionais, retirar, obs) para saber qual lanche é de quem na divisão da conta (pedido do Ozeias, 30/12/2026)
-function itDet(x){const nm=v=>typeof v==='string'?v:(v&&(v.nome||v.n))||'',ad=Object.entries((x.adds||[]).map(nm).filter(Boolean).reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{})).map(([k,n])=>'+ '+(n>1?n+'x ':'')+k),sm=(x.sem||[]).map(nm).filter(Boolean).map(a=>'SEM '+a);
- return[...ad,...sm,...(x.obs?['Obs: '+x.obs]:[])]}
+function itDet(x){return itemLines(x).slice(1).filter(l=>l!==x.ch)} // escolhas, adicionais, SEM e obs, igual ao que aparece no pedido
 function payModal(imp){if(!T.items.length)return;if(!CX){openCaixa(true);return}
  const tot=Math.round((sum(T.items)-tDesc()+tTaxa())*100)/100,sumIt=sum(T.items),r2=x=>Math.round(x*100)/100,f=sumIt?tot/sumIt:0;let pg=ACR&&!ACR.pags?ACR.pag:'',rec='';
  // conta dividida em ETAPAS (pedido do Ozeias, 30/12/2026): uma pessoa por vez escolhe o que vai pagar, paga, e passa para a próxima
