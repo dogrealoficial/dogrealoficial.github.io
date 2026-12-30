@@ -951,6 +951,9 @@ $('#mCart').addEventListener('click',async e=>{
 
 /* ======================= BALCÃO ======================= */
 let T={items:[],tipo:'Consumir na loja',cli:'',end:'',pag:'Pix',rec:''},pCat=null;
+// pedido em andamento não some se a página atualizar (pedido do Ozeias, 30/12/2026): fica guardado no aparelho por 12h
+let rasAcr=null;{const r=ls.get('rasc',null);if(r&&r.T&&(r.T.items||[]).length&&Date.now()-r.at<12*3600e3){T=r.T;rasAcr=r.acr||null;setTimeout(()=>toast('Pedido em andamento recuperado ✔'),1500)}}
+const salvaRasc=()=>{if(T.items.length)ls.set('rasc',{T,acr:ACR?ACR.id:null,at:Date.now()});else localStorage.removeItem(K+'rasc')};
 const todayOrders=()=>ORD.filter(o=>dkey(o.at)===dkey(Date.now()));
 /* ======================= NUMERAÇÃO DAS SENHAS =======================
  Senhas do BALCÃO: uma sequência só em todos os aparelhos (documento config/senha no painel), ajustável à mão.
@@ -1028,6 +1031,8 @@ function renderPdv(){
 }
 const tTaxa=()=>0;
 function renderTicket(){
+ if(rasAcr){const o=ORD.find(x=>x.id===rasAcr);if(o&&!o.cancel)ACR=o;rasAcr=null}
+ salvaRasc();
  $('#pNum').textContent=ACR?'#'+pad(ACR.n)+' (editando)':'#'+pad(nextNum());$('#pHora').textContent=hm(Date.now());
  $('#pItems').innerHTML=T.items.length?T.items.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-tq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-tq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Toque nos produtos para montar o pedido.</p>';
  const tot=sum(T.items)-tDesc()+tTaxa(),dv=tDesc();
@@ -1130,17 +1135,20 @@ async function finishPrint(S){
  catch(e){toast('Pedido registrado, mas a impressão falhou. Reimprima em “Pedidos de hoje”.');ev('falha',`A impressão do pedido #${pad(o.n)} falhou`)}
 }
 // forma de pagamento escolhida na hora de finalizar, antes de imprimir (pedido do Ozeias, 29/12/2026)
+// detalhe do item (adicionais, retirar, obs) para saber qual lanche é de quem na divisão da conta (pedido do Ozeias, 30/12/2026)
+function itDet(x){return itemLines(x).slice(1).filter(l=>l!==x.ch)} // escolhas, adicionais, SEM e obs, igual ao que aparece no pedido
 function payModal(imp){if(!T.items.length)return;if(!CX){openCaixa(true);return}
- const tot=Math.round((sum(T.items)-tDesc()+tTaxa())*100)/100,sumIt=sum(T.items);let pg=ACR&&!ACR.pags?ACR.pag:'',rec='';
- // conta dividida: toca nos itens do amigo 1; o resto é do amigo 2 (ou divide por valor)
- let split=false,mode='item',sel=T.items.map(()=>0),v1='',pg1='',pg2='',rec1='',rec2='';
- const a1f=()=>{const x=mode==='item'?sel.reduce((t,q,k)=>t+q*T.items[k].preco,0)*(sumIt?tot/sumIt:0):num(v1);return Math.round(Math.min(Math.max(x,0),tot)*100)/100};
+ const tot=Math.round((sum(T.items)-tDesc()+tTaxa())*100)/100,sumIt=sum(T.items),r2=x=>Math.round(x*100)/100,f=sumIt?tot/sumIt:0;let pg=ACR&&!ACR.pags?ACR.pag:'',rec='';
+ // conta dividida em ETAPAS (pedido do Ozeias, 30/12/2026): uma pessoa por vez escolhe o que vai pagar, paga, e passa para a próxima
+ let split=false,mode='item',PG=[],sel=T.items.map(()=>0),vv='',cp='',cr='';
+ const pago=k=>PG.reduce((t,p)=>t+(p.sel?p.sel[k]:0),0),resta=()=>r2(tot-PG.reduce((t,p)=>t+p.v,0));
+ const tudoMarcado=()=>T.items.every((x,k)=>sel[k]===x.qty-pago(k));
+ const valor=()=>{const rs=resta();if(mode==='item')return tudoMarcado()?rs:r2(Math.min(rs,sel.reduce((t,q,k)=>t+q*T.items[k].preco,0)*f));return r2(Math.min(rs,num(vv)))};
  const trT=(r,v)=>{r=num(r);return r?`<span>${r-v>=0?'Troco':'Falta'}</span><b class="money" style="color:${r-v>=0?'inherit':'var(--bad)'}">${R(Math.abs(r-v))}</b>`:''};
- const segP=(nm,cur)=>`<div class="seg" style="margin-top:6px">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-${nm}="${t}" class="${cur===t?'on':''}" style="min-height:50px;font-size:17px">${t}</button>`).join('')}</div>`;
- const cash=(id,cur,val)=>cur==='Dinheiro'?`<div class="row" style="margin-top:6px;align-items:center"><input id="${id}" inputmode="decimal" placeholder="Valor recebido" value="${esc(val)}" style="flex:1;font-size:18px"></div><div class="tot" id="${id}T" style="margin-top:4px"></div>`:'';
  const btnTxt=ACR?(imp?'🖨 Salvar e imprimir para a cozinha':'Salvar sem imprimir'):(imp?'🖨 Finalizar e imprimir':'Finalizar sem imprimir');
+ const fim=async()=>{$('#mB').onclick=null;close('ovB');if(imp)finishPrint(T);else{const o=await finishN();if(o)toast('Pedido #'+pad(o.n)+' registrado')}};
  const draw=()=>{
-  if(!split){const r=num(rec),tr=r-tot;
+  if(!split){
   $('#mB').innerHTML=`<div class="top"><h2>${ACR?'Salvar o pedido #'+pad(ACR.n):'Finalizar pedido'}</h2>${X}</div>
   <div class="tot big" style="margin-top:10px"><span>Total</span><span class="money">${R(tot)}</span></div>
   <label class="f">Como o cliente vai pagar?</label>
@@ -1151,36 +1159,46 @@ function payModal(imp){if(!T.items.length)return;if(!CX){openCaixa(true);return}
   <button class="btn alt" id="pmSplit" style="width:100%;margin-top:14px">➗ Dividir a conta (cada um paga o seu)</button>
   <button class="btn gold" id="pmGo" style="width:100%;margin-top:10px;min-height:60px;font-size:19px" ${pg?'':'disabled'}>${btnTxt}</button>`;open('ovB');
   const i=$('#pmR');if(i){i.oninput=()=>{rec=i.value;$('#pmT').innerHTML=trT(rec,tot)};if(!rec)i.focus()}return}
-  const a1=a1f(),a2=Math.round((tot-a1)*100)/100,ok=a1>0&&a2>0&&pg1&&pg2;
+  const n=PG.length+1,rs=resta(),v=valor(),ult=v>0&&r2(rs-v)<=0;
   $('#mB').innerHTML=`<div class="top"><h2>➗ Dividir a conta</h2>${X}</div>
   <div class="tot" style="margin-top:6px"><span>Total do pedido</span><b class="money">${R(tot)}</b></div>
-  <div class="seg" style="margin-top:8px"><button data-sm="item" class="${mode==='item'?'on':''}">Tocar nos itens</button><button data-sm="valor" class="${mode==='valor'?'on':''}">Dividir por valor</button></div>
-  <div class="box" style="margin-top:10px;border-color:#6B0103"><b style="font-size:18px">👤 Amigo 1</b>
-  ${mode==='item'?`<p style="margin:4px 0 6px;color:var(--mut)">Toque no que é dele:</p>${T.items.map((x,k)=>`<button data-si="${k}" class="btn ${sel[k]?'gold':'alt'}" style="width:100%;margin-top:6px;justify-content:space-between;display:flex;text-align:left"><span>${sel[k]?'✅ ':''}${x.qty>1?`<b>${sel[k]}/${x.qty}</b> · `:''}${esc(x.nome)}${x.ch?' · '+esc(x.ch):''}</span><span class="money">${R(x.preco*(sel[k]||x.qty))}</span></button>`).join('')}`
-  :`<label class="f">Quanto o amigo 1 paga?</label><input id="pmV1" inputmode="decimal" placeholder="Ex.: ${br((tot/2).toFixed(2))}" value="${esc(v1)}" style="font-size:20px"><button class="lnk" data-half style="margin-top:6px">Meio a meio (${R(Math.round(tot*50)/100)})</button>`}
-  <div class="tot big" style="margin-top:10px"><span>Amigo 1 paga</span><span class="money" id="pmA1">${R(a1)}</span></div>${segP('p1',pg1)}${cash('pmR1',pg1,rec1)}</div>
-  <div class="box" style="margin-top:10px;border-color:#0F5560"><b style="font-size:18px">👤 Amigo 2</b> <small style="color:var(--mut)">(o resto)</small>
-  <div class="tot big" style="margin-top:6px"><span>Amigo 2 paga</span><span class="money" id="pmA2">${R(a2)}</span></div>${segP('p2',pg2)}${cash('pmR2',pg2,rec2)}</div>
-  <button class="lnk" id="pmUn" style="width:100%;margin-top:10px">‹ Voltar: um só paga tudo</button>
-  <button class="btn gold" id="pmGo" style="width:100%;margin-top:8px;min-height:60px;font-size:19px" ${ok?'':'disabled'}>${btnTxt}</button>`;open('ovB');
-  const upd=()=>{const a1=a1f(),a2=Math.round((tot-a1)*100)/100;$('#pmA1').textContent=R(a1);$('#pmA2').textContent=R(a2);if($('#pmR1T'))$('#pmR1T').innerHTML=trT(rec1,a1);if($('#pmR2T'))$('#pmR2T').innerHTML=trT(rec2,a2);$('#pmGo').disabled=!(a1>0&&a2>0&&pg1&&pg2)};
-  if($('#pmV1'))$('#pmV1').oninput=e=>{v1=e.target.value;upd()};if($('#pmR1'))$('#pmR1').oninput=e=>{rec1=e.target.value;upd()};if($('#pmR2'))$('#pmR2').oninput=e=>{rec2=e.target.value;upd()};upd()};
+  ${PG.length?`<div class="box" style="margin-top:8px">${PG.map((p,i)=>`<div class="row" style="align-items:center;margin:2px 0"><span style="flex:1">✅ <b>Pessoa ${i+1}</b> pagou · ${esc(p.pag)}${p.itens?`<br><small style="color:var(--mut)">${esc(p.itens.join(', '))}</small>`:''}</span><b class="money">${R(p.v)}</b></div>`).join('')}
+   <button class="lnk" id="pmDes" style="margin-top:4px">↩ Desfazer o último pagamento</button></div>`:''}
+  <div class="tot big" style="margin-top:8px"><span>Falta receber</span><span class="money">${R(rs)}</span></div>
+  <div class="box" style="margin-top:10px;border:2px solid #6B0103"><b style="font-size:19px">👤 Pessoa ${n}</b>
+  <div class="seg" style="margin-top:8px"><button data-sm="item" class="${mode==='item'?'on':''}">Tocar nos itens</button><button data-sm="valor" class="${mode==='valor'?'on':''}">Digitar valor</button></div>
+  ${mode==='item'?`<p style="margin:8px 0 2px;color:var(--mut)">1) Toque no que a Pessoa ${n} vai pagar:</p>${T.items.map((x,k)=>{const liv=x.qty-pago(k);if(liv<=0)return'';const m=sel[k];
+    return`<button data-si="${k}" class="btn ${m?'gold':'alt'}" style="width:100%;margin-top:6px;display:flex;justify-content:space-between;text-align:left;gap:8px"><span>${m?'✅ ':''}${liv>1?`<b>${m}/${liv}</b> · `:''}${esc(x.nome)}${x.ch?' · '+esc(x.ch):''}${itDet(x).length?itDet(x).map(d=>`<br><small style="font-weight:600">${esc(d)}</small>`).join(''):`<br><small style="font-weight:400;opacity:.75">simples</small>`}</span><span class="money">${R(x.preco*(m||liv))}</span></button>`}).join('')}
+    <button class="lnk" id="pmTudo" style="margin-top:6px">Marcar tudo o que falta</button>`
+  :`<label class="f">1) Quanto a Pessoa ${n} vai pagar?</label><input id="pmV" inputmode="decimal" placeholder="Ex.: ${br((rs/2).toFixed(2))}" value="${esc(vv)}" style="font-size:20px">
+    <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">${[2,3,4,5].map(q=>`<button class="btn alt" data-div="${q}" style="flex:1">÷${q} (${R(Math.floor(rs/q*100)/100)})</button>`).join('')}<button class="btn alt" data-div="1" style="flex:1">Tudo (${R(rs)})</button></div>`}
+  <div class="tot big" style="margin-top:10px"><span>Pessoa ${n} paga</span><span class="money" id="pmPv">${R(v)}</span></div>
+  <p style="margin:8px 0 2px;color:var(--mut)">2) Como a Pessoa ${n} vai pagar?</p>
+  <div class="seg">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-cp="${t}" class="${cp===t?'on':''}" style="min-height:50px;font-size:17px">${t}</button>`).join('')}</div>
+  ${cp==='Dinheiro'?`<input id="pmCr" inputmode="decimal" placeholder="Valor recebido" value="${esc(cr)}" style="margin-top:6px;font-size:18px"><div class="tot" id="pmCt" style="margin-top:4px">${trT(cr,v)}</div>`:''}
+  <button class="btn gold" id="pmRec" style="width:100%;margin-top:12px;min-height:58px;font-size:18px" ${v>0&&cp?'':'disabled'}>${ult?`3) Receber ${R(v)} e ${ACR?'salvar':'finalizar'} ✔`:`3) Receber ${R(v)} da Pessoa ${n} ›`}</button></div>
+  <button class="lnk" id="pmUn" style="width:100%;margin-top:10px">‹ Voltar: um só paga tudo</button>`;open('ovB');
+  const up=()=>{const v=valor(),ult=v>0&&r2(resta()-v)<=0;$('#pmPv').textContent=R(v);if($('#pmCt'))$('#pmCt').innerHTML=trT(cr,v);const b=$('#pmRec');b.disabled=!(v>0&&cp);b.textContent=ult?`3) Receber ${R(v)} e ${ACR?'salvar':'finalizar'} ✔`:`3) Receber ${R(v)} da Pessoa ${PG.length+1} ›`};
+  if($('#pmV'))$('#pmV').oninput=e=>{vv=e.target.value;up()};if($('#pmCr'))$('#pmCr').oninput=e=>{cr=e.target.value;up()}};
  draw();
  $('#mB').onclick=async e=>{const b=e.target.closest('[data-pm]');if(b){pg=b.dataset.pm;draw();return}
   const v=e.target.closest('[data-pmv]');if(v){rec=br((+v.dataset.pmv).toFixed(2));draw();return}
-  if(e.target.closest('#pmSplit')){split=true;draw();return}if(e.target.closest('#pmUn')){split=false;draw();return}
+  if(e.target.closest('#pmSplit')){split=true;draw();return}
+  if(e.target.closest('#pmUn')){if(PG.length&&!confirm('Desfazer os pagamentos já recebidos na divisão?'))return;PG=[];sel=T.items.map(()=>0);split=false;draw();return}
+  if(e.target.closest('#pmDes')){const p=PG.pop();sel=p.sel?p.sel.slice():T.items.map(()=>0);if(!p.sel)vv=br(p.v.toFixed(2));cp=p.pag;cr='';draw();return}
   const sm=e.target.closest('[data-sm]');if(sm){mode=sm.dataset.sm;draw();return}
-  const si=e.target.closest('[data-si]');if(si){const k=+si.dataset.si;sel[k]=sel[k]>=T.items[k].qty?0:sel[k]+1;draw();return}
-  if(e.target.closest('[data-half]')){v1=br((Math.round(tot*50)/100).toFixed(2));draw();return}
-  const p1=e.target.closest('[data-p1]');if(p1){pg1=p1.dataset.p1;draw();return}const p2=e.target.closest('[data-p2]');if(p2){pg2=p2.dataset.p2;draw();return}
-  if(e.target.id==='pmGo'){
-   if(split){const a1=a1f(),a2=Math.round((tot-a1)*100)/100;if(!(a1>0&&a2>0))return toast('Cada amigo precisa pagar alguma parte');if(!pg1||!pg2)return toast('Escolha a forma de pagamento de cada amigo');
-    if(pg1==='Dinheiro'&&num(rec1)&&num(rec1)<a1)return toast('Amigo 1: o valor recebido é menor');if(pg2==='Dinheiro'&&num(rec2)&&num(rec2)<a2)return toast('Amigo 2: o valor recebido é menor');
-    const its=mode==='item'?T.items.map((x,k)=>sel[k]?sel[k]+'x '+x.nome+(x.ch?' ('+x.ch+')':''):'').filter(Boolean):[];
-    T.pags=[{pag:pg1,v:a1,...(its.length?{itens:its}:{})},{pag:pg2,v:a2}];T.pag=pg1===pg2?pg1:'Dividido';T.rec=''}
-   else{if(!pg)return toast('Escolha Pix, Cartão ou Dinheiro');if(pg==='Dinheiro'&&num(rec)&&num(rec)<tot)return toast('O valor recebido é menor que o total');T.pag=pg;T.rec=pg==='Dinheiro'?rec:'';delete T.pags}
-   $('#mB').onclick=null;close('ovB');
-   if(imp)finishPrint(T);else{const o=await finishN();if(o)toast('Pedido #'+pad(o.n)+' registrado')}}}}
+  const si=e.target.closest('[data-si]');if(si){const k=+si.dataset.si,liv=T.items[k].qty-pago(k);sel[k]=sel[k]>=liv?0:sel[k]+1;draw();return}
+  if(e.target.closest('#pmTudo')){sel=T.items.map((x,k)=>x.qty-pago(k));draw();return}
+  const dv=e.target.closest('[data-div]');if(dv){const q=+dv.dataset.div,rs=resta();vv=br((q===1?rs:Math.floor(rs/q*100)/100).toFixed(2));draw();return}
+  const c=e.target.closest('[data-cp]');if(c){cp=c.dataset.cp;draw();return}
+  if(e.target.closest('#pmRec')){const v=valor();if(!(v>0))return toast('Escolha o que essa pessoa vai pagar');if(!cp)return toast('Escolha Pix, Cartão ou Dinheiro');
+   if(cp==='Dinheiro'&&num(cr)&&num(cr)<v)return toast('O valor recebido é menor');
+   const its=mode==='item'?T.items.map((x,k)=>sel[k]?sel[k]+'x '+x.nome+(x.ch?' ('+x.ch+')':'')+(itDet(x).length?' '+itDet(x).join(' '):''):'').filter(Boolean):[];
+   PG.push({pag:cp,v,...(mode==='item'?{sel:sel.slice()}:{}),...(its.length?{itens:its}:{})});
+   toast(`Pessoa ${PG.length}: ${R(v)} no ${cp} ✔`);sel=T.items.map(()=>0);vv='';cp='';cr='';
+   if(resta()<=0.004){T.pags=PG.map(p=>({pag:p.pag,v:p.v,...(p.itens?{itens:p.itens}:{})}));const fs=[...new Set(PG.map(p=>p.pag))];T.pag=fs.length===1?fs[0]:'Dividido';T.rec='';return fim()}
+   draw();return}
+  if(e.target.id==='pmGo'){if(!pg)return toast('Escolha Pix, Cartão ou Dinheiro');if(pg==='Dinheiro'&&num(rec)&&num(rec)<tot)return toast('O valor recebido é menor que o total');T.pag=pg;T.rec=pg==='Dinheiro'?rec:'';delete T.pags;fim()}}}
 $('#pSave').onclick=()=>payModal(false);
 $('#pPrint').onclick=()=>payModal(true);
 $('#mvBal').onclick=()=>mvModal('ret');$('#mvAdd').onclick=()=>mvModal('ref');
