@@ -326,6 +326,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .entg{display:inline-block;margin:3px 0 1px;padding:3px 10px;border-radius:8px;background:#1f9d55;color:#fff;font-weight:800;font-size:14px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:12px}
 .fgrid button{min-height:64px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-weight:700;font-size:17px}
+.adl{display:inline-block;font-size:16px;font-weight:800;color:var(--ink,#2a0a0a);margin-top:2px}
 </style>
 </head>
 <body><div style="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#0F5560;color:#fff;text-align:center;font:700 14px sans-serif;padding:6px;pointer-events:none">PRÉVIA DE TESTE · não é o sistema da loja · nada aqui vale de verdade</div>
@@ -778,6 +779,8 @@ const consTxt=i=>{const l=i.loja??i.qty,v=i.via||0;return l&&v?`${l} na loja · 
 const orderTipo=it=>{const l=it.reduce((s,i)=>s+(i.loja??i.qty),0),v=it.reduce((s,i)=>s+(i.via||0),0);return l&&v?'Loja + viagem':v?'Para viagem':'Consumir na loja'};
 const itemLines=i=>[consTxt(i),i.ch||'',...(i.gr||[]),i.adds.length?'+ '+gAdds(i.adds):'',i.sem?.length?'SEM '+i.sem.join(', '):'',i.obs?'Obs: '+i.obs:''].filter(Boolean);
 const itemSub=(i,nc)=>itemLines(i).slice(nc?1:0).map(esc).join('<br>');
+// no sistema da loja: adicional e SEM com o nome na frente e letra maior, para não confundir (pedido do Ozeias, 30/12/2026)
+const itemSubP=i=>itemLines(i).map(l=>/^\+ /.test(l)?`<span class="adl">Adicional: ${esc(l.slice(2))}</span>`:/^SEM /.test(l)?`<span class="adl">Sem: ${esc(l.slice(4))}</span>`:esc(l)).join('<br>');
 
 /* ---- sacola: finaliza e imprime na loja ---- */
 const ck=Object.assign({nome:'',pag:'Pix',rec:''},ls.get('ck',{}));
@@ -1043,7 +1046,7 @@ function renderTicket(){
  if(rasAcr){const o=ORD.find(x=>x.id===rasAcr);if(o&&!o.cancel)ACR=o;rasAcr=null}
  salvaRasc();
  $('#pNum').textContent=ACR?'#'+pad(ACR.n)+' (editando)':'#'+pad(nextNum());$('#pHora').textContent=hm(Date.now());
- $('#pItems').innerHTML=T.items.length?T.items.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSub(i)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-tq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-tq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Toque nos produtos para montar o pedido.</p>';
+ $('#pItems').innerHTML=T.items.length?T.items.map((i,n)=>`<div class="it"><div class="t" data-ei="${n}" role="button" tabindex="0" style="cursor:pointer"><b>${esc(i.nome)}</b><span class="edt">tocar para alterar</span><small>${itemSubP(i)}</small><span class="money">${R(i.preco*i.qty)}</span></div><div class="qty"><button data-tq="${n}" data-d="-1" aria-label="Menos">−</button><b>${i.qty}</b><button data-tq="${n}" data-d="1" aria-label="Mais">+</button></div></div>`).join(''):'<p class="empty">Toque nos produtos para montar o pedido.</p>';
  const tot=sum(T.items)-tDesc()+tTaxa(),dv=tDesc();
  $('#pDesc').innerHTML=!T.items.length?'':dv?`<div class="tot"><span>Desconto${T.dm?' ('+esc(T.dm)+')':''} <button class="lnk" id="pDx">tirar</button></span><span class="money down">− ${R(dv)}</span></div>`:'<button class="lnk" id="pDa" style="margin-top:6px">+ Aplicar desconto</button>';
  $('#pTax').innerHTML=tTaxa()?`<div class="tot"><span>Taxa de entrega</span><span class="money">${R(tTaxa())}</span></div>`:'';
@@ -1145,7 +1148,7 @@ async function finishPrint(S){
 }
 // forma de pagamento escolhida na hora de finalizar, antes de imprimir (pedido do Ozeias, 29/12/2026)
 // detalhe do item (adicionais, retirar, obs) para saber qual lanche é de quem na divisão da conta (pedido do Ozeias, 30/12/2026)
-function itDet(x){return itemLines(x).slice(1).filter(l=>l!==x.ch)} // escolhas, adicionais, SEM e obs, igual ao que aparece no pedido
+function itDet(x){return itemLines(x).slice(1).filter(l=>l!==x.ch).map(l=>l.replace(/^\+ /,'Adicional: ').replace(/^SEM /,'Sem: '))} // escolhas, adicionais, SEM e obs, igual ao que aparece no pedido
 function payModal(imp){if(!T.items.length)return;if(!CX){openCaixa(true);return}
  const tot=Math.round((sum(T.items)-tDesc()+tTaxa())*100)/100,sumIt=sum(T.items),r2=x=>Math.round(x*100)/100,f=sumIt?tot/sumIt:0;let pg=ACR&&!ACR.pags?ACR.pag:'',rec='';
  // conta dividida em ETAPAS (pedido do Ozeias, 30/12/2026): uma pessoa por vez escolhe o que vai pagar, paga, e passa para a próxima
@@ -1731,12 +1734,12 @@ function ticketLines(o){
   // Combo Especial no papel da cozinha (pedido do Ozeias, 28/12/2026): título em negrito como os outros itens, depois Tradicional (com o que tirar embaixo dele), refri escolhido e batata, nessa ordem, com espaço entre eles
   if(i.pid==='p13'||/^combo especial/i.test(i.nome||'')){const sub='      ',tt=q+'x COMBO ESPECIAL';
    L.push('@B'+(pr?two(tt,R(i.preco*q)):tt),'','   > TRADICIONAL');
-   (i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),sub)));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),sub));
+   (i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),sub)));i.adds.length&&L.push(...wrap('@BADICIONAL: '+gAdds(i.adds).toUpperCase(),sub).map(s=>s.replace(sub+'@B','@B'+sub)));
    i.sem?.length&&L.push(...wrap('@BSEM: '+i.sem.join(', ').toUpperCase(),sub).map(s=>s.replace(sub+'@B','@B'+sub)));
    L.push('','   > '+(i.ch?plain(i.ch.toUpperCase()):'REFRI (NAO ESCOLHIDO)'),'','   > BATATA FRITA');
    i.obs&&L.push(...wrap('OBS: '+i.obs.toUpperCase(),'   '));L.push('');return}
   L.push('@B'+(pr?two(q+'x '+i.nome,R(i.preco*q)):plain(q+'x '+i.nome)));
-  i.ch&&L.push('   > '+plain(i.ch.toUpperCase()));(i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),'   ')));i.adds.length&&L.push(...wrap('+ '+gAdds(i.adds).toUpperCase(),'   '));
+  i.ch&&L.push('   > '+plain(i.ch.toUpperCase()));(i.gr||[]).forEach(g=>L.push(...wrap('> '+g.toUpperCase(),'   ')));i.adds.length&&L.push(...wrap('@BADICIONAL: '+gAdds(i.adds).toUpperCase(),'   ').map(s=>s.replace('   @B','@B   ')));
   i.sem?.length&&L.push(...wrap('@BSEM: '+i.sem.join(', ').toUpperCase(),'   ').map(s=>s.replace('   @B','@B   ')));
   i.obs&&L.push(...wrap('OBS: '+i.obs.toUpperCase(),'   '));L.push('')};
  if(o.tipo==='Loja + viagem'){const eq='='.repeat(W());
@@ -2587,7 +2590,7 @@ $('#pnPg').addEventListener('click',e=>{
   delete $('#mA').dataset.onl;$('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${new Date(o.at).toLocaleString('pt-BR')} · ${esc(o.loja||'')}${o.func?' · atendido por <b>'+esc(o.func)+'</b>':''}</p>
   ${o.end?`<p style="margin:8px 0 0">🛵 <b>${esc(o.cli||'')}</b> · ${esc(o.tel||'')}<br>${endHtml(o.end)}${o.bairro?' · <b>'+esc(o.bairro)+'</b>':''}${o.troco?'<br>Troco para '+R(o.troco):''}</p>`:''}
   ${o.cancel?`<div class="closed"><span>Cancelado${o.cancelPor?' por '+esc(o.cancelPor):''}${o.cancelAt?' às '+hm(o.cancelAt):''}</span></div>`:''}
-  ${o.items.map(i=>`<div class="it"><div class="t"><b>${i.qty}x ${esc(i.nome)}</b><small>${itemSub(i)}</small></div><span class="money">${R(i.preco*i.qty)}</span></div>`).join('')}
+  ${o.items.map(i=>`<div class="it"><div class="t"><b>${i.qty}x ${esc(i.nome)}</b><small>${itemSubP(i)}</small></div><span class="money">${R(i.preco*i.qty)}</span></div>`).join('')}
   ${o.desc?`<div class="tot"><span>Desconto${o.descMot?' ('+esc(o.descMot)+')':''}${o.descPor?' · autorizado por <b>'+esc(o.descPor)+'</b>':''}</span><span class="money down">− ${R(o.desc)}</span></div>`:''}
   <div class="tot big" style="margin-top:8px"><span>Total · ${esc(o.pag)}</span><span class="money">${R(o.total)}</span></div>
   <button class="btn alt" id="poPap" style="width:100%;margin-top:12px">Ver como saiu no papel</button>`;open('ovA');$('#poPap').onclick=()=>showPaper(ticketLines(o),'Pedido #'+pad(o.n))}
