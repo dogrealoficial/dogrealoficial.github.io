@@ -1250,11 +1250,21 @@ $('#mA').addEventListener('click',async e=>{
  const rp=e.target.closest('[data-rp]'),cn=e.target.closest('[data-cn]');
  // trocar a forma de pagamento depois de fechado (pedido do Ozeias, 29/12/2026): só com o caixa do pedido ainda aberto, para o fechamento bater
  const tp=e.target.closest('[data-tp]');if(tp){const o=ORD.find(x=>x.id===tp.dataset.tp);if(!o||o.cancel)return;
-  $('#mB').innerHTML=`<div class="top"><h2>Trocar pagamento · #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">Hoje está: <b>${esc(o.pag)}</b> · ${R(o.total)}. Escolha a forma nova:</p>
-  <div class="seg" id="tpS" style="margin-top:12px">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-np="${t}" class="${o.pag===t?'on':''}" ${o.pag===t?'disabled':''}>${t}</button>`).join('')}</div>`;$('#mB').onclick=null;open('ovB');
-  $('#tpS').onclick=ev2=>{const b=ev2.target.closest('[data-np]');if(!b||b.disabled)return;const ant=o.pag,nv=b.dataset.np;
-   o.pag=nv;(o.pagHist=o.pagHist||[]).push({de:ant,para:nv,por:who(),at:Date.now()});sv.ord();syncOrder(o);
-   ev('pag',`Trocou o pagamento do pedido #${pad(o.n)}: ${ant} → ${nv}`,o.total);close('ovB');renderHist();renderPdv();toast(`Pagamento do #${pad(o.n)} trocado para ${nv}`)};return}
+  // dinheiro: campo do valor recebido + troco, igual ao finalizar (pedido do Ozeias, 30/12/2026)
+  const trT=r=>{r=num(r);return r?`<span>${r-o.total>=0?'Troco':'Falta'}</span><b class="money" style="color:${r-o.total>=0?'inherit':'var(--bad)'}">${R(Math.abs(r-o.total))}</b>`:''};
+  const troca=(nv,rec)=>{const ant=o.pag;o.pag=nv;if(nv==='Dinheiro'&&rec)o.rec=rec;else delete o.rec;(o.pagHist=o.pagHist||[]).push({de:ant,para:nv,por:who(),at:Date.now()});sv.ord();syncOrder(o);
+   ev('pag',`Trocou o pagamento do pedido #${pad(o.n)}: ${ant} → ${nv}`,o.total);close('ovB');renderHist();renderPdv();toast(`Pagamento do #${pad(o.n)} trocado para ${nv}`+(nv==='Dinheiro'&&num(rec)>o.total?` · troco ${R(num(rec)-o.total)}`:''))};
+  let rec='';const tpDraw=din=>{$('#mB').innerHTML=`<div class="top"><h2>Trocar pagamento · #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">Hoje está: <b>${esc(o.pag)}</b> · ${R(o.total)}. Escolha a forma nova:</p>
+  <div class="seg" id="tpS" style="margin-top:12px">${['Pix','Cartão','Dinheiro'].map(t=>`<button data-np="${t}" class="${(din?t==='Dinheiro':o.pag===t)?'on':''}" ${o.pag===t?'disabled':''} style="min-height:56px;font-size:18px">${t}</button>`).join('')}</div>
+  ${din?`<label class="f">Valor recebido</label><input id="tpR" inputmode="decimal" placeholder="Ex.: 50,00" value="${esc(rec)}" style="font-size:20px">
+  <div class="row" style="margin-top:8px;flex-wrap:wrap">${[['Valor certo',o.total],...[10,20,50,100].filter(v=>v>o.total).slice(0,3).map(v=>['R$ '+v,v])].map(([l,v])=>`<button class="btn alt" data-tpv="${v}" style="flex:1">${l}</button>`).join('')}</div>
+  <div class="tot" id="tpT" style="margin-top:10px">${trT(rec)}</div>
+  <button class="btn gold" id="tpOk" style="width:100%;margin-top:14px;min-height:58px;font-size:18px">Trocar para Dinheiro</button>`:''}`;$('#mB').onclick=null;open('ovB');
+  const i=$('#tpR');if(i){i.oninput=()=>{rec=i.value;$('#tpT').innerHTML=trT(rec)};if(!rec)i.focus()}
+  $('#mB').onclick=ev2=>{const b=ev2.target.closest('[data-np]');if(b&&!b.disabled){if(b.dataset.np==='Dinheiro')return tpDraw(true);return troca(b.dataset.np)}
+   const v=ev2.target.closest('[data-tpv]');if(v){rec=br((+v.dataset.tpv).toFixed(2));return tpDraw(true)}
+   if(ev2.target.id==='tpOk'){if(num(rec)&&num(rec)<o.total)return toast('O valor recebido é menor que o total');troca('Dinheiro',rec)}}};
+  tpDraw(false);return}
  const vp=e.target.closest('[data-vp]');if(vp)return showPaper(ticketLines(ORD.find(x=>x.id===vp.dataset.vp)),'Pedido #'+pad(ORD.find(x=>x.id===vp.dataset.vp).n));
  if(rp){const o=ORD.find(x=>x.id===rp.dataset.rp);if(!bt.ch&&!(await connectPrinter()))return;try{await printLines(ticketLines(o),1);toast('Reimpresso');ev('reimp',`Reimprimiu o pedido #${pad(o.n)}`,o.total)}catch(err){toast('Falha ao imprimir')}}
  if(cn){const o=ORD.find(x=>x.id===cn.dataset.cn);ask(o.ref?`Cancelar o acréscimo do pedido #${pad(o.n)} (${R(o.total)})? Só os itens acrescentados saem do caixa.`:`Cancelar o pedido #${pad(o.n)}${ORD.some(x=>x.ref===o.id&&!x.cancel)?' e os acréscimos dele':''}? Ele sai do caixa e os itens voltam para o estoque.`,'Cancelar pedido',()=>{o.cancel=true;o.cancelPor=who();o.cancelAt=Date.now();if(o.onlId)onlSet(o.onlId,{st:'cancelado'});if(!o.online&&!o.ref)snGiveBack(o.n);ORD.filter(x=>x.ref===o.id&&!x.cancel).forEach(x=>{x.cancel=true;x.cancelPor=o.cancelPor;x.cancelAt=o.cancelAt;moveStock(x,-1);syncOrder(x)});sv.ord();moveStock(o,-1);syncOrder(o);ev('cancel',`Cancelou o pedido #${pad(o.n)} (${itemsTxt(o.items)})`,o.total);renderHist();renderPdv();toast('Pedido cancelado')},true)}
