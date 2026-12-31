@@ -2497,6 +2497,12 @@ function pnSub(){pnStop();const {F,db}=apps.painel,g=range(PN.p,PN.ref),k=dkey(g
  else L(F.query(F.collection(db,'resumo'),F.where('dia','>=',k),F.where('dia','<',dkey(g.b))),'res',()=>PN.loaded=true);
  pnRender()}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:new Date(t).toLocaleDateString('pt-BR')};
+// no papel do painel: porcentagem contra o último dia com venda e os mais vendidos do dia (pedido do Ozeias, 31/12/2026)
+async function pnExtra(c){const {F,db}=apps.painel,k=dkey(c.aberto),b=new Date(c.aberto),k0=dkey(new Date(b.getFullYear(),b.getMonth(),b.getDate()-14,12).getTime());
+ const sn=await F.getDocs(F.query(F.collection(db,'resumo'),F.where('dia','>=',k0),F.where('dia','<=',k)));const ds=sn.docs.map(d=>d.data()).filter(d=>d.dev===c.dev);
+ const hoje=ds.find(d=>d.dia===k);if(!hoje||!hoje.t)return[];const ant=ds.filter(d=>d.dia<k&&d.t>0).sort((a,b)=>a.dia<b.dia?1:-1)[0],ln='-'.repeat(W()),out=[ln,'@B'+two('VENDAS DO DIA',R(hoje.t))];
+ if(ant){const v=pct(hoje.t,ant.t),dd=ant.dia.split('-').reverse().slice(0,2).join('/');out.push(two((v>=0?'+':'-')+Math.abs(v)+'% '+(v>=0?'a mais':'a menos')+' que '+dd,R(ant.t)))}
+ const top=Object.entries(hoje.prods||{}).sort((a,b)=>b[1][0]-a[1][0]).slice(0,5);if(top.length)out.push(ln,'@BMAIS VENDIDOS',...top.map(([n,v],i)=>(i+1)+'. '+v[0]+'x '+n));return out}
 const EVBAD=['cancel','limpar','ret','pinErrado','falha','desconectou'];
 function pnRender(){if(location.hash!=='#painel'||!PN.u)return;
  const g=range(PN.p,PN.ref),today=PN.p==='dia'&&dkey(g.a)===dkey(Date.now()),r=blank(),fu={};let canc=[];
@@ -2589,7 +2595,7 @@ $('#pnPg').addEventListener('click',e=>{
  // papel do fechamento pelo celular do dono (pedido do Ozeias, 31/12/2026): a imagem é feita ao abrir, e o botão compartilha na hora (o iPhone exige o toque direto)
  const pp=e.target.closest('[data-pnpap]');if(pp){const c=PN.cxs.find(x=>x.dev+'_'+x.id===pp.dataset.pnpap);if(!c)return;const L=cxLines(c),nm='fechamento-'+dkey(c.aberto)+'.png';let f=null;
   $('#mB').innerHTML=`<div class="top"><h2>Fechamento ${new Date(c.aberto).toLocaleDateString('pt-BR')}</h2>${X}</div><button class="btn gold" id="pnShI" style="width:100%;margin-top:12px;min-height:58px;font-size:17px" disabled>Preparando a imagem…</button><button class="btn alt" id="pnShT" style="width:100%;margin-top:8px;min-height:50px">📲 Enviar em texto</button><div id="pnPv" style="margin-top:12px;text-align:center;color:var(--mut)">Preparando…</div>`;open('ovB');
-  paperPNG(L).then(bl=>{f=new File([bl],nm,{type:'image/png'});const b=$('#pnShI');if(b){b.disabled=false;b.textContent='🧾 Enviar o papel (WhatsApp)'}const v=$('#pnPv');if(v)v.innerHTML=`<img alt="Papel do fechamento" src="${URL.createObjectURL(bl)}" style="width:100%;max-width:420px;border-radius:10px;box-shadow:0 2px 10px #0002">`}).catch(()=>{const b=$('#pnShI');if(b)b.textContent='Não deu para gerar a imagem'});
+  pnExtra(c).catch(()=>[]).then(x=>{L.push(...x);return paperPNG(L)}).then(bl=>{f=new File([bl],nm,{type:'image/png'});const b=$('#pnShI');if(b){b.disabled=false;b.textContent='🧾 Enviar o papel (WhatsApp)'}const v=$('#pnPv');if(v)v.innerHTML=`<img alt="Papel do fechamento" src="${URL.createObjectURL(bl)}" style="width:100%;max-width:420px;border-radius:10px;box-shadow:0 2px 10px #0002">`}).catch(()=>{const b=$('#pnShI');if(b)b.textContent='Não deu para gerar a imagem'});
   $('#pnShI').onclick=async()=>{if(!f)return;try{if(navigator.canShare&&navigator.canShare({files:[f]}))return await navigator.share({files:[f],title:'Fechamento Dog Real'})}catch(err){if(err.name==='AbortError')return}
    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('Imagem salva: envie pelo WhatsApp')};
   $('#pnShT').onclick=async()=>{const t=L.map(l=>l.replace(/^(@[CB])+/,'')).join('\n');try{if(navigator.share)return await navigator.share({text:t})}catch(err){if(err.name==='AbortError')return}copyText(t,'Texto copiado: cole no WhatsApp')};return}
