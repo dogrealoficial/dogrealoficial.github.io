@@ -1440,7 +1440,17 @@ async function sharePaper(c){const nm='fechamento-'+dkey(c.aberto)+'.png';
   const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('Imagem salva: envie pelo WhatsApp')}
  catch(e){toast('Não deu para gerar a imagem: use “Enviar em texto”')}}
 function fechWire(c){
- $('#smImg').onclick=()=>{const n=waNum(); // com número salvo: copia a imagem e abre direto a conversa no WhatsApp (pedido do Ozeias, 30/12/2026)
+ $('#smImg').onclick=async()=>{const n=waNum();
+  // tablet só com WhatsApp Web (pedido do Ozeias, 31/12/2026): salva a foto no tablet e abre a conversa; no WhatsApp Web anexa pelo clipe
+  if(n&&waWeb()){const nm='fechamento-'+dkey(c.aberto)+'.jpg';let bl;try{bl=await paperJPG(cxLines(c))}catch(e){return toast('Não deu para gerar a imagem: use “Enviar em texto”')}
+   const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();a.remove();
+   try{navigator.clipboard.write([new ClipboardItem({[bl.type]:bl})]).catch(()=>{})}catch(e){}
+   ev('fechar','Salvou a foto do fechamento e abriu o WhatsApp Web');
+   $('#mB').innerHTML=`<div class="top"><h2>Foto do papel salva ✔</h2>${X}</div><p style="font-size:18px;line-height:1.5;margin-top:10px">Toque no botão amarelo para abrir a conversa no <b>WhatsApp Web</b>. Lá:</p>
+   <ol style="font-size:18px;line-height:1.7;padding-left:22px"><li>Toque no <b>clipe 📎</b> (ou no <b>+</b>) ao lado da mensagem</li><li>Toque em <b>Fotos e vídeos</b></li><li>Escolha a foto <b>${nm}</b> (é a mais recente)</li><li>Toque em <b>Enviar</b> ➤</li></ol>
+   <button class="btn gold" id="smWOpen" style="width:100%;min-height:58px;font-size:18px">Abrir a conversa no WhatsApp Web</button><button class="btn ghost" data-close style="width:100%;margin-top:8px">Fechar</button>`;open('ovB');
+   $('#smWOpen').onclick=()=>waOpen(n);return}
+  // com número salvo: copia a imagem e abre direto a conversa no WhatsApp (pedido do Ozeias, 30/12/2026)
   if(!n||!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write))return sharePaper(c);
   let ok=true;try{navigator.clipboard.write([new ClipboardItem({'image/png':paperPNG(cxLines(c))})]).catch(()=>{ok=false;sharePaper(c)})}catch(e){return sharePaper(c)}
   waOpen(n);ev('fechar','Abriu o WhatsApp com o papel do fechamento');
