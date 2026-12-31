@@ -1434,7 +1434,7 @@ async function paperPNG(lines){const lg=await logoImg();if(lg&&/DOG REAL$/.test(
  return new Promise(ok=>cv.toBlob(ok,'image/png'))}
 async function sharePaper(c){const nm='fechamento-'+dkey(c.aberto)+'.png';
  try{const bl=await paperPNG(cxLines(c)),f=new File([bl],nm,{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Fechamento Dog Real'});ev('fechar','Enviou o papel do fechamento (imagem)');return}catch(e){if(e.name==='AbortError')return}}
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});ev('fechar','Enviou o papel do fechamento (imagem)');return}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('Imagem salva: envie pelo WhatsApp')}
  catch(e){toast('Não deu para gerar a imagem: use “Enviar em texto”')}}
 function fechWire(c){
@@ -2595,9 +2595,10 @@ $('#pnPg').addEventListener('click',e=>{
  // papel do fechamento pelo celular do dono (pedido do Ozeias, 31/12/2026): a imagem é feita ao abrir, e o botão compartilha na hora (o iPhone exige o toque direto)
  const pp=e.target.closest('[data-pnpap]');if(pp){const c=PN.cxs.find(x=>x.dev+'_'+x.id===pp.dataset.pnpap);if(!c)return;const L=cxLines(c),nm='fechamento-'+dkey(c.aberto)+'.png';let f=null;
   $('#mB').innerHTML=`<div class="top"><h2>Fechamento ${new Date(c.aberto).toLocaleDateString('pt-BR')}</h2>${X}</div><button class="btn gold" id="pnShI" style="width:100%;margin-top:12px;min-height:58px;font-size:17px" disabled>Preparando a imagem…</button><button class="btn alt" id="pnShT" style="width:100%;margin-top:8px;min-height:50px">📲 Enviar em texto</button><div id="pnPv" style="margin-top:12px;text-align:center;color:var(--mut)">Preparando…</div>`;open('ovB');
-  pnExtra(c).catch(()=>[]).then(x=>{L.push(...x);return paperPNG(L)}).then(bl=>{f=new File([bl],nm,{type:'image/png'});const b=$('#pnShI');if(b){b.disabled=false;b.textContent='🧾 Enviar o papel (WhatsApp)'}const v=$('#pnPv');if(v)v.innerHTML=`<img alt="Papel do fechamento" src="${URL.createObjectURL(bl)}" style="width:100%;max-width:420px;border-radius:10px;box-shadow:0 2px 10px #0002">`}).catch(()=>{const b=$('#pnShI');if(b)b.textContent='Não deu para gerar a imagem'});
-  $('#pnShI').onclick=async()=>{if(!f)return;try{if(navigator.canShare&&navigator.canShare({files:[f]}))return await navigator.share({files:[f],title:'Fechamento Dog Real'})}catch(err){if(err.name==='AbortError')return}
-   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('Imagem salva: envie pelo WhatsApp')};
+  pnExtra(c).catch(()=>[]).then(x=>{L.push(...x);return paperPNG(L)}).then(bl=>{f=new File([bl],nm,{type:'image/png'});const b=$('#pnShI');if(b){b.disabled=false;b.textContent='🧾 Enviar o papel (WhatsApp)'}const v0=$('#pnPv');if(v0)v0.dataset.ok='1';const v=$('#pnPv');if(v)v.innerHTML=`<img alt="Papel do fechamento" src="${URL.createObjectURL(bl)}" style="width:100%;max-width:420px;border-radius:10px;box-shadow:0 2px 10px #0002"><p class="hint" style="margin-top:8px">Se o botão não abrir o WhatsApp: segure o dedo na imagem › Compartilhar › WhatsApp.</p>`}).catch(()=>{const b=$('#pnShI');if(b)b.textContent='Não deu para gerar a imagem'});
+  // só o arquivo da imagem, sem título nem link (pedido do Ozeias, 31/12/2026)
+  $('#pnShI').onclick=async()=>{if(!f)return;try{if(navigator.canShare&&navigator.canShare({files:[f]}))return await navigator.share({files:[f]})}catch(err){if(err.name==='AbortError')return}
+   toast('Segure o dedo na imagem do papel e toque em Compartilhar › WhatsApp')};
   $('#pnShT').onclick=async()=>{const t=L.map(l=>l.replace(/^(@[CB])+/,'')).join('\n');try{if(navigator.share)return await navigator.share({text:t})}catch(err){if(err.name==='AbortError')return}copyText(t,'Texto copiado: cole no WhatsApp')};return}
  const po=e.target.closest('[data-po]');if(po){const o=PN.ped.find(x=>x.dev+'_'+x.id===po.dataset.po);if(!o)return;
   delete $('#mA').dataset.onl;$('#mA').innerHTML=`<div class="top"><h2>Pedido #${pad(o.n)}</h2>${X}</div><p style="color:var(--mut);margin:6px 0 0">${new Date(o.at).toLocaleString('pt-BR')} · ${esc(o.loja||'')}${o.func?' · atendido por <b>'+esc(o.func)+'</b>':''}</p>
