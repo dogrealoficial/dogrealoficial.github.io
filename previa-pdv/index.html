@@ -1466,9 +1466,11 @@ function sendModal(c){
  open('ovB');fechWire(c);if($('#smOk'))$('#smOk').onclick=()=>close('ovB');$('#smBk').onclick=()=>shareBackup(c);$('#smTxt').onclick=()=>copyText(dayReport(c),'Resumo copiado: cole no WhatsApp');
 }
 function dayReport(c){const r=c.res,{r:d}=collect('dia',new Date(c.aberto)),low=EST.filter(e=>e.qtd<=e.min);
+ // comparação com o último dia que teve venda (pedido do Ozeias, 31/12/2026)
+ let cmp='';{const b=new Date(c.aberto);for(let k=1;k<=14;k++){const x=new Date(b.getFullYear(),b.getMonth(),b.getDate()-k,12),{r:q}=collect('dia',x);if(q.t>0){const v=pct(d.t,q.t);if(v!=null)cmp=`${v>=0?'▲ '+v+'% a mais':'▼ '+Math.abs(v)+'% a menos'} que ${k===1?'ontem':x.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})} (${R(q.t)})`;break}}}
  const top=Object.entries(d.prods).sort((a,b)=>b[1][0]-a[1][0]).slice(0,8);
  return[`*Dog Real · Fechamento ${new Date(c.aberto).toLocaleDateString('pt-BR')}*`,`Caixa das ${hm(c.aberto)} às ${hm(c.fechado)}${c.op?' · '+c.op:''}`,'',
- `*Vendas: ${R(r.total)}* (${r.n} pedidos)`,`Ticket médio: ${R(r.n?r.total/r.n:0)}`,`Pix: ${R(r.pay.Pix)}`,`Cartão: ${R(r.pay['Cartão'])}`,`Dinheiro: ${R(r.pay.Dinheiro)}`,'',
+ `*Vendas: ${R(r.total)}* (${r.n} pedidos)`,...(cmp?[`Vendas do dia: ${R(d.t)} · ${cmp}`]:[]),`Ticket médio: ${R(r.n?r.total/r.n:0)}`,`Pix: ${R(r.pay.Pix)}`,`Cartão: ${R(r.pay['Cartão'])}`,`Dinheiro: ${R(r.pay.Dinheiro)}`,'',
  `Troco inicial: ${R(c.troco)}`,`Reforços: ${R(r.sup)}`,`Retiradas: ${R(r.sang)}`,...c.movs.filter(m=>m.t==='ret').map(m=>`  - ${m.d||'sem motivo'}: ${R(m.v)}`),
  `Esperado na gaveta: ${R(r.esperado)}`,`Contado: ${R(c.contado)}`,`*${Math.abs(c.dif)<.01?'Caixa certinho':(c.dif<0?'Faltou ':'Sobrou ')+R(Math.abs(c.dif))}*`,'',
  'Mais vendidos:',...top.map(([k,v])=>`  ${v[0]}x ${k}`),'',low.length?'Estoque para repor:':'Estoque em dia',...low.map(e=>`  ${e.nome}: ${fq(e.qtd)} ${e.un}`)].join('\n').replace(/ /g,' ')}
