@@ -318,6 +318,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .nav label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
 .fu{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .fu b{flex:1}
+/* celular: nome numa linha e o resto embaixo, sem um texto em cima do outro (pedido do Ozeias, 01/01/2027) */
+.fu>*{min-width:0}
+@media (max-width:640px){.fu{flex-wrap:wrap;row-gap:6px}.fu b{flex:1 1 100%;font-size:18px}.fu>span{flex:1 1 100%}}
 .pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .pinpad button{min-height:62px;font-size:26px;font-weight:700;border:2px solid var(--line);border-radius:14px;background:var(--card)}
 .pins{display:flex;justify-content:center;gap:14px;margin:16px 0 4px}.pins i{width:18px;height:18px;border-radius:50%;border:2px solid var(--wine)}.pins i.on{background:var(--wine)}
